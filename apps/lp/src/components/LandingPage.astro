@@ -1,0 +1,38 @@
+---
+import { enContent } from "../i18n/en";
+import { jaContent } from "../i18n/ja";
+import type { Locale } from "../i18n/types";
+import Layout from "../layouts/Layout.astro";
+import Concept from "./sections/Concept.astro";
+import FeatureBasecamp from "./sections/FeatureBasecamp.astro";
+import FeatureExtension from "./sections/FeatureExtension.astro";
+import Hero from "./sections/Hero.astro";
+import Pricing from "./sections/Pricing.astro";
+import TwoApps from "./sections/TwoApps.astro";
+
+interface Props {
+	lang: Locale;
+}
+
+const { lang } = Astro.props;
+const content = lang === "ja" ? jaContent : enContent;
+const canonicalPath = lang === "ja" ? "/ja/" : "/";
+---
+<Layout
+	title={content.meta.title}
+	description={content.meta.description}
+	lang={lang}
+	canonicalPath={canonicalPath}
+	hasAlternates={true}
+	ogLocale={content.meta.ogLocale}
+	showSectionNav={true}
+>
+	<main>
+		<Hero content={content.hero} />
+		<Concept content={content.concept} />
+		<TwoApps content={content.twoApps} />
+		<FeatureExtension content={content.featuresExtension} />
+		<FeatureBasecamp content={content.featuresBasecamp} />
+		<Pricing content={content.pricing} />
+	</main>
+</Layout>

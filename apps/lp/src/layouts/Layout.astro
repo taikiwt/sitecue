@@ -2,33 +2,61 @@
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
+import type { Locale } from "../i18n/types";
 
 interface Props {
 	title?: string;
 	description?: string;
+	lang?: Locale;
+	canonicalPath?: string;
+	hasAlternates?: boolean;
+	ogLocale?: "en_US" | "ja_JP";
+	showSectionNav?: boolean;
 }
 
 const {
-	title = "sitecue - Capture your thoughts instantly",
-	description = "Capture your thoughts instantly, right on the spot. sitecue pins your memos directly to the web pages you are working on.",
+	title = "sitecue — Notes that never get buried, from browsing to writing",
+	description = "A Chrome side panel extension and Basecamp web app that keep your notes anchored to the pages you visit.",
+	lang = "en",
+	canonicalPath = Astro.url.pathname,
+	hasAlternates = false,
+	ogLocale = lang === "ja" ? "ja_JP" : "en_US",
+	showSectionNav = false,
 } = Astro.props;
+
+const siteOrigin = "https://sitecue.app";
+const normalizedPath =
+	canonicalPath === "/" || canonicalPath === "/ja/"
+		? canonicalPath
+		: canonicalPath.replace(/\/+$/, "") || "/";
+const canonicalUrl = `${siteOrigin}${normalizedPath}`;
 ---
 <!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  </head>
-  <body class="bg-white antialiased">
-    <Header />
-    <slot />
-    <Footer />
-  </body>
+<html lang={lang}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonicalUrl} />
+		{hasAlternates && (
+			<>
+				<link rel="alternate" hreflang="en" href={`${siteOrigin}/`} />
+				<link rel="alternate" hreflang="ja" href={`${siteOrigin}/ja/`} />
+				<link rel="alternate" hreflang="x-default" href={`${siteOrigin}/`} />
+			</>
+		)}
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:locale" content={ogLocale} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+	</head>
+	<body class="bg-white text-zinc-900 font-sans antialiased">
+		<Header lang={lang} showSectionNav={showSectionNav} />
+		<slot />
+		<Footer lang={lang} />
+	</body>
 </html>

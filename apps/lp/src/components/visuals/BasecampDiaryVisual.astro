@@ -1,0 +1,63 @@
+---
+import type { LPContent, NoteMarker } from "../../i18n/types";
+
+interface Props {
+	diary: LPContent["featuresBasecamp"]["diary"];
+}
+
+const { diary } = Astro.props;
+
+const markerClasses: Record<NoteMarker, string> = {
+	info: "bg-info-bg text-info-text border-info-border",
+	alert: "bg-alert-bg text-alert-text border-alert-border",
+	idea: "bg-idea-bg text-idea-text border-idea-border",
+};
+---
+<div class="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
+	<div class="grid grid-cols-1 lg:grid-cols-12">
+		<!-- Left: Highlights & Diary Entry -->
+		<div class="lg:col-span-7 p-5 sm:p-7 border-b lg:border-b-0 lg:border-r border-zinc-200 space-y-5">
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-bold text-brand">{diary.dateLabel}</span>
+				<span class="rounded-full bg-brand text-white px-3 py-1 text-[11px] font-semibold">Diary</span>
+			</div>
+
+			<div class="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+				<p class="text-[11px] font-semibold text-zinc-500 mb-2.5">{diary.highlightsTitle}</p>
+				<div class="space-y-1.5">
+					{diary.highlights.map((item) => (
+						<div class="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-700">
+							{item}
+						</div>
+					))}
+				</div>
+			</div>
+
+			<div class="rounded-xl border border-zinc-200 bg-white p-4 space-y-2">
+				<p class="text-xs font-mono font-semibold text-info-text">{diary.entryTimestamp}</p>
+				{diary.entryLines.map((line) => (
+					<p class="text-xs sm:text-sm text-zinc-700 leading-relaxed">{line}</p>
+				))}
+			</div>
+		</div>
+
+		<!-- Right: Notes of the Day -->
+		<div class="lg:col-span-5 bg-zinc-50 p-5">
+			<p class="text-xs font-bold text-brand mb-3">{diary.sideTitle}</p>
+			<div class="space-y-2.5">
+				{diary.sideNotes.map((note) => (
+					<div class="rounded-xl border border-zinc-200 bg-white p-3">
+						<div class="flex items-center justify-between gap-2">
+							<span class:list={["text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border", markerClasses[note.marker]]}>
+								{note.marker}
+							</span>
+							{note.meta && <span class="text-[10px] text-zinc-400">{note.meta}</span>}
+						</div>
+						<p class="mt-1.5 text-xs font-bold text-brand">{note.title}</p>
+						<p class="mt-1 text-[11px] text-zinc-600 leading-snug">{note.body}</p>
+					</div>
+				))}
+			</div>
+		</div>
+	</div>
+</div>

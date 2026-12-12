@@ -1,0 +1,139 @@
+---
+import type { LPContent, NoteMarker } from "../../i18n/types";
+
+interface Props {
+	visual: LPContent["hero"]["visual"];
+}
+
+const { visual } = Astro.props;
+
+const markerClasses: Record<NoteMarker, string> = {
+	info: "bg-info-bg text-info-text border-info-border",
+	alert: "bg-alert-bg text-alert-text border-alert-border",
+	idea: "bg-idea-bg text-idea-text border-idea-border",
+};
+---
+<div class="relative max-w-5xl mx-auto">
+	<!-- Basecamp Dashboard Frame -->
+	<div class="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
+		<div class="flex min-h-[340px] sm:min-h-[420px]">
+			<!-- Brand Slim Rail -->
+			<div class="hidden sm:flex w-12 bg-brand flex-col items-center py-4 gap-3 shrink-0">
+				<span class="w-7 h-7 rounded-full bg-white text-brand text-xs font-bold flex items-center justify-center">
+					H
+				</span>
+				<span class="w-7 h-7 rounded-full bg-white/15 text-white/80 text-[10px] font-semibold flex items-center justify-center">
+					N
+				</span>
+				<span class="w-7 h-7 rounded-full bg-white/15 text-white/80 text-[10px] font-semibold flex items-center justify-center">
+					S
+				</span>
+			</div>
+
+			<!-- Main Canvas -->
+			<div class="flex-1 bg-zinc-50/70 p-4 sm:p-6 text-left">
+				<div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+					<!-- Weekly Progress Ring Card -->
+					<div class="sm:col-span-5 rounded-xl border border-zinc-200 bg-white p-4 flex items-center gap-4">
+						<div class="w-16 h-16 rounded-full border-4 border-brand/15 border-t-brand border-r-brand flex items-center justify-center shrink-0">
+							<span class="text-lg font-bold text-brand">{visual.weeklyCount}</span>
+						</div>
+						<div class="min-w-0">
+							<p class="text-xs font-semibold text-brand">{visual.weeklyTitle}</p>
+							<div class="mt-2 space-y-1 text-[11px] text-zinc-500">
+								<p class="flex items-center gap-1.5">
+									<span class="w-1.5 h-1.5 rounded-full bg-info-text" />
+									<span>{visual.notesStatLabel}</span>
+								</p>
+								<p class="flex items-center gap-1.5">
+									<span class="w-1.5 h-1.5 rounded-full bg-idea-text" />
+									<span>{visual.draftsStatLabel}</span>
+								</p>
+							</div>
+						</div>
+					</div>
+
+					<!-- Domain Activity Summary -->
+					<div class="sm:col-span-7 rounded-xl border border-zinc-200 bg-white p-4">
+						<p class="text-xs font-bold text-brand mb-3">{visual.domainSectionTitle}</p>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							{visual.domains.map((d) => (
+								<div class="rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
+									<div class="flex items-center justify-between gap-2">
+										<span class="text-xs font-bold text-brand truncate">{d.domain}</span>
+										<span class="text-[10px] text-zinc-400 shrink-0">{d.count}</span>
+									</div>
+									<ul class="mt-2 space-y-1.5">
+										{d.items.map((item) => (
+											<li class="text-[11px] text-zinc-600 truncate">• {item}</li>
+										))}
+									</ul>
+								</div>
+							))}
+						</div>
+					</div>
+				</div>
+
+				<!-- Lower Abstract Cards for visual depth -->
+				<div class="mt-4 hidden sm:grid grid-cols-3 gap-3 opacity-80">
+					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
+						<div class="h-2.5 w-24 rounded bg-zinc-200" />
+						<div class="h-2 w-full rounded bg-zinc-100" />
+						<div class="h-2 w-4/5 rounded bg-zinc-100" />
+					</div>
+					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
+						<div class="h-2.5 w-28 rounded bg-zinc-200" />
+						<div class="h-2 w-full rounded bg-zinc-100" />
+						<div class="h-2 w-3/4 rounded bg-zinc-100" />
+					</div>
+					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
+						<div class="h-2.5 w-20 rounded bg-zinc-200" />
+						<div class="h-2 w-full rounded bg-zinc-100" />
+						<div class="h-2 w-2/3 rounded bg-zinc-100" />
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Overlapping Chrome Side Panel -->
+	<div class="mt-4 md:mt-0 md:absolute md:-bottom-8 md:right-6 md:w-[320px] rounded-2xl border border-zinc-200 bg-zinc-50 p-3 shadow-lg text-left">
+		<!-- Site Header Card -->
+		<div class="rounded-xl border border-zinc-200 bg-white px-3 py-2">
+			<p class="text-xs font-bold text-brand truncate">{visual.extPageTitle}</p>
+			<p class="text-[10px] text-zinc-400 truncate">{visual.extPageUrl}</p>
+		</div>
+
+		<!-- Scope Pill Tabs -->
+		<div class="mt-2.5 grid grid-cols-3 rounded-full bg-white border border-zinc-200 p-0.5 text-[11px] font-medium text-center">
+			<span class="rounded-full bg-brand text-white py-1">Page</span>
+			<span class="text-zinc-500 py-1">Domain</span>
+			<span class="text-zinc-500 py-1">Inbox</span>
+		</div>
+
+		<!-- Center + Button -->
+		<div class="my-2 flex justify-center">
+			<span class="w-6 h-6 rounded-full bg-brand text-white text-sm font-bold flex items-center justify-center">
+				+
+			</span>
+		</div>
+
+		<!-- Notes -->
+		<div class="space-y-2">
+			{visual.extNotes.map((note) => (
+				<div class="rounded-xl border border-zinc-200 bg-white p-2.5">
+					<div class="flex items-center justify-between gap-2">
+						<span class:list={["text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border", markerClasses[note.marker]]}>
+							{note.marker}
+						</span>
+						{note.pinned && (
+							<span class="text-[10px] text-zinc-400 font-medium">Pinned</span>
+						)}
+					</div>
+					<p class="mt-1.5 text-xs font-bold text-brand">{note.title}</p>
+					<p class="mt-1 text-[11px] text-zinc-600 leading-snug">{note.body}</p>
+				</div>
+			))}
+		</div>
+	</div>
+</div>

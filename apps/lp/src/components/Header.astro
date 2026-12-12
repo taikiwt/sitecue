@@ -1,16 +1,74 @@
 ---
+import { enContent } from "../i18n/en";
+import { jaContent } from "../i18n/ja";
+import type { Locale } from "../i18n/types";
+
+interface Props {
+	lang?: Locale;
+	showSectionNav?: boolean;
+}
+
+const { lang = "en", showSectionNav = false } = Astro.props;
+const content = lang === "ja" ? jaContent : enContent;
+const homeHref = lang === "ja" ? "/ja/" : "/";
+const extensionUrl =
+	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
 ---
-<header class="max-w-5xl mx-auto px-6 py-6 flex justify-between items-center">
-  <a href="/" class="flex items-center gap-2">
-    <img src="/logo.svg" alt="sitecue" class="w-6 h-6" />
-    <span class="text-2xl font-bold text-[#062032] tracking-tight">sitecue</span>
-  </a>
-  <nav class="flex items-center">
-    <a href="https://app.sitecue.app" class="text-sm font-medium text-zinc-500 hover:text-zinc-900 transition-colors mr-6">
-      Log in
-    </a>
-    <a href="https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak" class="text-sm font-bold bg-[#062032] text-white px-4 py-2 hover:opacity-90 transition-opacity">
-      Get sitecue
-    </a>
-  </nav>
+<header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-zinc-100">
+	<div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+		<a href={homeHref} class="flex items-center gap-2 shrink-0">
+			<img src="/logo.svg" alt="sitecue" class="w-6 h-6" />
+			<span class="text-xl font-bold text-brand tracking-tight">sitecue</span>
+		</a>
+
+		{showSectionNav && (
+			<nav class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-500">
+				<a href="#concept" class="hover:text-brand transition-colors">{content.nav.concept}</a>
+				<a href="#features" class="hover:text-brand transition-colors">{content.nav.features}</a>
+				<a href="#pricing" class="hover:text-brand transition-colors">{content.nav.pricing}</a>
+			</nav>
+		)}
+
+		<div class="flex items-center gap-2 sm:gap-4 shrink-0">
+			<div
+				class="inline-flex items-center rounded-full border border-zinc-200 p-0.5 text-xs font-medium"
+				aria-label="Language switcher"
+			>
+				<a
+					href="/"
+					class:list={[
+						"px-2.5 py-1 rounded-full transition-colors",
+						lang === "en" ? "bg-brand text-white" : "text-zinc-500 hover:text-brand",
+					]}
+					aria-current={lang === "en" ? "page" : undefined}
+				>
+					EN
+				</a>
+				<a
+					href="/ja/"
+					class:list={[
+						"px-2.5 py-1 rounded-full transition-colors",
+						lang === "ja" ? "bg-brand text-white" : "text-zinc-500 hover:text-brand",
+					]}
+					aria-current={lang === "ja" ? "page" : undefined}
+				>
+					JA
+				</a>
+			</div>
+
+			<a
+				href="https://app.sitecue.app"
+				class="hidden sm:inline-block text-sm font-medium text-zinc-600 hover:text-brand transition-colors"
+			>
+				{content.nav.login}
+			</a>
+
+			<a
+				href={extensionUrl}
+				class="text-xs sm:text-sm font-semibold bg-brand text-white px-3.5 sm:px-4 py-2 rounded-full hover:opacity-90 transition-opacity whitespace-nowrap"
+			>
+				{content.nav.getExtension}
+			</a>
+		</div>
+	</div>
 </header>
