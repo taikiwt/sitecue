@@ -1,7 +1,7 @@
 {
 	"name": "@sitecue/lp",
 	"type": "module",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"scripts": {
 		"dev": "astro dev",
 		"start": "astro dev",
@@ -11,8 +11,10 @@
 		"deploy": "wrangler deploy"
 	},
 	"dependencies": {
+		"@astrojs/sitemap": "^3.7.8",
 		"@tailwindcss/postcss": "^4.3.0",
 		"astro": "^6.0.0",
+		"sharp": "^0.35.6",
 		"tailwindcss": "^4.0.0"
 	}
 }

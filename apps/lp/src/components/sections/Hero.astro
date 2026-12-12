@@ -1,0 +1,42 @@
+---
+import type { LPContent } from "../../i18n/types";
+import HeroVisual from "../visuals/HeroVisual.astro";
+
+interface Props {
+	content: LPContent["hero"];
+}
+
+const { content } = Astro.props;
+const extensionUrl =
+	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
+---
+<section class="bg-white pt-16 pb-20 sm:pt-24 sm:pb-28">
+	<div class="max-w-6xl mx-auto px-4 sm:px-6">
+		<div class="max-w-3xl mx-auto text-center">
+			<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-brand leading-tight">
+				{content.title}
+			</h1>
+			<p class="mt-6 text-base sm:text-lg text-zinc-600 leading-relaxed">
+				{content.description}
+			</p>
+			<div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+				<a
+					href={extensionUrl}
+					class="w-full sm:w-auto inline-flex items-center justify-center rounded-full bg-brand text-white px-7 py-3.5 text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity"
+				>
+					{content.ctaPrimary}
+				</a>
+				<a
+					href="https://app.sitecue.app"
+					class="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-zinc-300 bg-white text-brand px-7 py-3.5 text-sm sm:text-base font-semibold hover:bg-zinc-50 transition-colors"
+				>
+					{content.ctaSecondary}
+				</a>
+			</div>
+		</div>
+
+		<div class="mt-12 sm:mt-16">
+			<HeroVisual visual={content.visual} />
+		</div>
+	</div>
+</section>

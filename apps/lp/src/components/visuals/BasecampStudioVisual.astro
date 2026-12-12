@@ -1,0 +1,152 @@
+---
+import type { LPContent, NoteMarker } from "../../i18n/types";
+
+interface Props {
+	studio: LPContent["featuresBasecamp"]["studio"];
+}
+
+const { studio } = Astro.props;
+
+const markerClasses: Record<NoteMarker, string> = {
+	info: "bg-info-bg text-info-text border-info-border",
+	alert: "bg-alert-bg text-alert-text border-alert-border",
+	idea: "bg-idea-bg text-idea-text border-idea-border",
+};
+---
+<div data-bc-studio class="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
+	<div class="flex flex-col lg:flex-row">
+		<!-- Brand Slim Rail -->
+		<div class="hidden lg:flex w-12 bg-brand flex-col items-center py-4 gap-3 shrink-0">
+			<span class="w-7 h-7 rounded-full bg-white/15 text-white/80 text-xs font-bold flex items-center justify-center">
+				H
+			</span>
+			<span class="w-7 h-7 rounded-full bg-white text-brand text-[10px] font-bold flex items-center justify-center">
+				S
+			</span>
+		</div>
+
+		<!-- Left: Markdown Editor -->
+		<div class="flex-1 p-5 sm:p-8 border-b lg:border-b-0 lg:border-r border-zinc-200">
+			<div class="flex items-center justify-between gap-2 pb-4 border-b border-zinc-100">
+				<span class="text-xs text-zinc-400">← Studio</span>
+				<span class="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-medium text-zinc-500">
+					{studio.saveLabel}
+				</span>
+			</div>
+
+			<h4 class="mt-5 text-lg sm:text-2xl font-bold text-brand leading-snug">
+				{studio.draftTitle}
+			</h4>
+			<p class="mt-5 text-sm font-bold text-brand">{studio.draftHeading}</p>
+			<div class="mt-3 space-y-3 text-xs sm:text-sm text-zinc-600 leading-relaxed">
+				{studio.draftParagraphs.map((paragraph) => (
+					<p>{paragraph}</p>
+				))}
+			</div>
+		</div>
+
+		<!-- Right: 3-Tab Reference Panel -->
+		<div class="lg:w-[340px] bg-zinc-50 p-4 sm:p-5 shrink-0">
+			<div role="tablist" class="grid grid-cols-3 gap-1 rounded-full bg-white border border-zinc-200 p-0.5 text-xs font-medium">
+				<button
+					type="button"
+					role="tab"
+					aria-selected="true"
+					data-st-btn="materials"
+					class="py-1.5 rounded-full bg-brand text-white transition-colors cursor-pointer"
+				>
+					{studio.tabs.materials}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected="false"
+					data-st-btn="outline"
+					class="py-1.5 rounded-full text-zinc-600 hover:text-brand transition-colors cursor-pointer"
+				>
+					{studio.tabs.outline}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected="false"
+					data-st-btn="review"
+					class="py-1.5 rounded-full text-zinc-600 hover:text-brand transition-colors cursor-pointer"
+				>
+					{studio.tabs.review}
+				</button>
+			</div>
+
+			<!-- Materials Tab -->
+			<div data-st-panel="materials" class="mt-4 space-y-2.5">
+				{studio.materials.map((item) => (
+					<div class="rounded-xl border border-zinc-200 bg-white p-3">
+						<div class="flex items-center justify-between gap-2">
+							<span class:list={["text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border", markerClasses[item.marker]]}>
+								{item.marker}
+							</span>
+							{item.meta && <span class="text-[10px] text-zinc-400">{item.meta}</span>}
+						</div>
+						<p class="mt-1.5 text-xs font-bold text-brand">{item.title}</p>
+						<p class="mt-1 text-[11px] text-zinc-600 leading-snug">{item.body}</p>
+					</div>
+				))}
+			</div>
+
+			<!-- Outline Tab -->
+			<div data-st-panel="outline" hidden class="mt-4 rounded-xl border border-zinc-200 bg-white p-4 space-y-2.5">
+				{studio.outlineItems.map((heading) => (
+					<p
+						class:list={[
+							"text-xs",
+							heading.level === 1
+								? "font-bold text-brand"
+								: "pl-3 text-zinc-600 border-l-2 border-zinc-200",
+						]}
+					>
+						{heading.text}
+					</p>
+				))}
+			</div>
+
+			<!-- Review Tab -->
+			<div data-st-panel="review" hidden class="mt-4 space-y-2.5">
+				{studio.reviewItems.map((rev) => (
+					<div class="rounded-xl border border-zinc-200 bg-white p-3">
+						<span class="inline-block rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-brand">
+							{rev.tag}
+						</span>
+						<p class="mt-1.5 text-xs text-zinc-600 leading-relaxed">{rev.text}</p>
+					</div>
+				))}
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	const roots = document.querySelectorAll<HTMLElement>("[data-bc-studio]");
+	for (const root of roots) {
+		if (root.dataset.initialized === "true") continue;
+		root.dataset.initialized = "true";
+
+		const buttons = root.querySelectorAll<HTMLButtonElement>("[data-st-btn]");
+		const panels = root.querySelectorAll<HTMLElement>("[data-st-panel]");
+
+		for (const btn of buttons) {
+			btn.addEventListener("click", () => {
+				const target = btn.dataset.stBtn;
+				for (const b of buttons) {
+					const active = b.dataset.stBtn === target;
+					b.setAttribute("aria-selected", active ? "true" : "false");
+					b.classList.toggle("bg-brand", active);
+					b.classList.toggle("text-white", active);
+					b.classList.toggle("text-zinc-600", !active);
+				}
+				for (const p of panels) {
+					p.hidden = p.dataset.stPanel !== target;
+				}
+			});
+		}
+	}
+</script>
