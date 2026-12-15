@@ -3,24 +3,25 @@ import type { LPContent } from "./types";
 export const enContent: LPContent = {
 	lang: "en",
 	meta: {
-		title: "sitecue — Notes that never get buried, from browsing to writing",
+		title: "sitecue — Stop wondering where and how to take notes",
 		description:
-			"A Chrome side panel extension and Basecamp web app that keep your notes anchored to the pages you visit, so you can write without hesitation and turn small notes into drafts.",
+			"sitecue is a note service that links your notes to websites (URLs) and organizes them into Info, Alert, and Idea. Capture notes in the Chrome extension and organize or write in sitecue Basecamp.",
 		ogLocale: "en_US",
 	},
 	nav: {
-		concept: "Concept",
+		concept: "Why sitecue",
 		features: "Features",
 		pricing: "Pricing",
 		login: "Open Basecamp",
-		getExtension: "Add to Chrome",
+		getExtension: "View Extension",
 	},
 	hero: {
-		title: "Keep small notes alive. Turn them into finished writing.",
+		title: "Stop wondering where and how to take notes.",
+		titleSub: "sitecue keeps your notes right where you write them.",
 		description:
-			"sitecue pairs a Chrome side panel extension for capturing notes right where you work with Basecamp, a web workspace for organizing, reviewing, and writing drafts.",
-		ctaPrimary: "Add Chrome Extension (Free)",
-		ctaSecondary: "Open Basecamp",
+			"sitecue is a note service that links your notes to websites (URLs) and organizes them into three types: Info, Alert, and Idea. You can capture thoughts on the spot while browsing, or turn any open page into a lightweight workspace for text editing and to-dos. You can also turn your collected notes into articles and daily journals.",
+		ctaPrimary: "View Chrome Extension",
+		ctaSecondary: "See How It Works",
 		visual: {
 			weeklyTitle: "Last 7 Days",
 			weeklyCount: "42",
@@ -61,70 +62,99 @@ export const enContent: LPContent = {
 					title: "Keyboard navigation",
 					body: "Add j / k list traversal and / shortcut to focus search.",
 				},
+				{
+					id: "hero-3",
+					marker: "info",
+					title: "PR review checklist",
+					body: "Run bun x @biomejs/biome check before requesting review.",
+				},
 			],
+			todayTitle: "Today's Activity",
+			todayMonthYear: "DEC 2026",
+			todayDay: "12",
+			todayWeekday: "SATURDAY",
+			appendDiaryLabel: "+ append to today's diary",
+			todayCount: "22",
+			todayCountLabel: "notes & drafts today",
+			activitiesLabel: "Activities",
+			notesCountNum: "39",
+			draftsCountNum: "3",
+			recentItemsLabel: "Recent Items",
+			openLabel: "Open",
+			extQuickNoteTab: "Note",
+			extQuickCmdTab: "Command",
+			extScopeTabs: {
+				page: "Page",
+				domain: "Domain",
+				inbox: "Inbox",
+			},
 		},
 	},
 	concept: {
-		eyebrow: "CONCEPT",
-		title: "Designed so your notes never get buried",
+		eyebrow: "WHY SITECUE",
+		title: "Three ways sitecue changes how you take notes",
 		items: [
 			{
 				step: "01",
-				title: "Capture without hesitation",
+				title: "Write without wondering where or how to organize",
 				description:
-					"Stop breaking focus to decide which app or folder to use. Jot down quick ideas right next to the page you are working on.",
+					"Your notes are automatically tied to the website (URL) you have open, and you only choose from three types: Info, Alert, or Idea. Instead of sorting notes into folders, you can capture a thought the moment it comes up with its purpose already marked.",
 			},
 			{
 				step: "02",
-				title: "Keep notes alive on site",
+				title: "Turn frequently used websites into lightweight workspaces",
 				description:
-					"Notes stay linked to the URL or domain where they were written and automatically reappear the next time you return.",
+					"Keep site-specific notes and to-do lists right on the pages you visit often, like a simple project space. With the spacious Quick Panel, you can also draft replies and messages directly alongside the site.",
 			},
 			{
 				step: "03",
-				title: "Grow small notes into writing",
+				title: "Write journals and articles from your collected notes",
 				description:
-					"Lower the barrier to writing from scratch. Lay out the small notes you collected side by side to write diaries, posts, or articles.",
+					"All notes saved across websites come together in one place for writing articles and daily entries. Instead of starting from a blank page, you can arrange your existing notes side by side as you write.",
 			},
 		],
 	},
 	twoApps: {
-		eyebrow: "WORKFLOW",
-		title: "Two connected apps, one seamless flow",
+		eyebrow: "TWO TOOLS",
+		title: "Two entry points that work right in your browser",
+		subtitle:
+			"sitecue runs entirely in your browser. You can sign in from any device's browser to access your notes. (*The extension is currently built for Google Chrome.)",
 		extension: {
 			badge: "CHROME EXTENSION",
-			title: "Capture & scratchpad right where you work",
+			title: "Chrome Extension",
 			description:
-				"Lives quietly in your browser side panel so you can take notes, copy commands, and append daily logs without leaving your tab.",
+				"Installing the sitecue Chrome extension lets you work in your browser's side panel. You can read and write notes for the current page, draft replies or prompts in a spacious panel, and append timestamped journal entries.",
 			bullets: [
-				"URL, domain, and global Inbox notes",
-				"Quick Panel for local scratchpad notes and command snippets",
-				"Timestamped Quick Diary entries and per-site links & labels",
+				"Page- and site-linked notes plus a global Inbox",
+				"Quick Panel for drafting replies, prompts, and command snippets",
+				"Timestamped journal entries and per-site links & labels",
 			],
 		},
 		basecamp: {
-			badge: "WEB APP / BASECAMP",
-			title: "Manage records & write in a focused studio",
+			badge: "WEB APP / SITECUE BASECAMP",
+			title: 'Web App: "sitecue Basecamp"',
 			description:
-				"A calm full-screen workspace to browse all notes by domain, filter with tags and search, and turn fragments into polished drafts.",
+				'The web app lets you sign in from any browser to manage notes and write long-form drafts. We call it "sitecue Basecamp" because it serves as a base for organizing site-specific notes and preparing content before using them on each site.',
 			bullets: [
-				"Domain-based note management with search and tags",
-				"Studio editor with Materials, Outline, and Review panels",
-				"Diary Studio and Domain Activity dashboard",
+				"Automatic website grouping with type, keyword, and tag search",
+				"Studio editor for writing alongside your collected notes",
+				"Diary view for daily reflection and activity tracking",
 			],
 		},
 	},
 	featuresExtension: {
 		eyebrow: "CHROME EXTENSION",
-		title: "Write on the spot, recall automatically",
+		title: "Manage page notes and drafts",
+		titleSub: "in your browser's side panel",
 		subtitle:
-			"Everything you need to capture thoughts while browsing, without cluttering your screen.",
+			"Capture page notes, draft replies or prompts, and append journal entries without leaving your current tab.",
+		note: "* Officially supported on Google Chrome (may also work on Brave and other Chromium-based browsers).",
 		blocks: {
 			anchoredNotes: {
-				title: "Notes that follow your URL and domain",
+				title: "Page- and site-linked notes plus Inbox",
 				description:
-					"Switch cleanly between Page, Domain, and global Inbox scopes. Mark notes with Info, Alert, or Idea badges, pin key reminders, and resolve completed items.",
-				hint: "Try switching tabs or clicking a checkmark",
+					"Save notes and to-do lists tied either to a specific page or an entire website. Tagging each note as Info, Alert, or Idea makes its purpose clear when you return later. Notes that do not belong to a specific site can live in your Inbox, accessible from any page.",
+				hint: "Try switching tabs or clicking a badge to mark a note as resolved",
 				mockUrl: "docs.example.com/guide/architecture",
 				mockPageTitle: "Architecture Guide",
 				tabs: {
@@ -179,11 +209,14 @@ export const enContent: LPContent = {
 						},
 					],
 				},
+				quickNoteTab: "Note",
+				quickCmdTab: "Command",
 			},
 			quickPanel: {
-				title: "Quick Panel for scratchpad notes & commands",
+				title: "Spacious Quick Panel for drafting and commands",
 				description:
-					"Draft prompts or replies in a fast local scratchpad that persists across tabs, expand it to full view when needed, or copy saved commands in one click. Send scratchpad text straight to Notes or Diary.",
+					"Use the Quick Panel to keep scratch notes visible even when switching tabs. Expand it to full height with the top-right button for plenty of room to compose social media replies or AI prompts, or keep it handy for frequently used commands.",
+				hint: "Try the expand button at the top right, or switch between Note and Command",
 				tabs: {
 					note: "Note",
 					command: "Command",
@@ -203,11 +236,17 @@ export const enContent: LPContent = {
 				],
 				commandLabel: "COMMAND / CODE",
 				commandText: "bunx @biomejs/biome check --write .",
+				scopeTabs: {
+					page: "Page",
+					domain: "Domain",
+					inbox: "Inbox",
+				},
 			},
 			diaryAndLinks: {
-				title: "Quick Diary & per-site Links",
+				title: "Timestamped journal entries and related links",
 				description:
-					"Append timestamped thoughts to Today's Diary straight from the add modal, or attach reference URLs and color labels to any site header for quick navigation.",
+					"Append quick thoughts directly to today's journal with the current timestamp while browsing. You can also save related URLs and labels for each website.",
+				hint: "Try switching between Quick Diary and Links & Label above",
 				tabs: {
 					diary: "Quick Diary",
 					links: "Links & Label",
@@ -217,6 +256,7 @@ export const enContent: LPContent = {
 					todayDiaryLabel: "Today's Diary",
 					diaryDraft: "Decided to keep the LP aligned with our clean light UI.",
 					timestampExample: "[14:40]",
+					scopeLabel: "Page Note",
 				},
 				linksPanel: {
 					siteTitle: "Workspace Docs",
@@ -231,19 +271,22 @@ export const enContent: LPContent = {
 					labelValue: "PROD",
 					colorHeading: "Color",
 					saveLabel: "Save",
+					cancelLabel: "Cancel",
+					envBadge: "ENV",
 				},
 			},
 		},
 	},
 	featuresBasecamp: {
-		eyebrow: "WEB APP / BASECAMP",
-		title: "Review, organize, and write at Basecamp",
+		eyebrow: "SITECUE BASECAMP",
+		title: "Organize collected notes and write articles or journals",
 		subtitle:
-			"Every note you capture in the extension syncs to Basecamp, ready for search, daily reflection, and long-form writing.",
+			"Notes saved through the Chrome extension sync to sitecue Basecamp, ready for search, daily reflection, and writing.",
 		studio: {
-			title: "Studio: draft alongside your collected notes",
+			title: "Studio: write alongside your notes",
 			description:
-				"Write in a distraction-free Markdown editor while referencing past notes in the Materials panel, checking document structure in Outline, and keeping self-review notes in Review.",
+				"Draft articles and posts with your saved notes and outlines displayed right next to the editor. Turn Idea notes into topics, check Alert notes as reminders, add self-review notes, and use optional AI rewrite assistance.",
+			hint: "Try switching between Outline, Review, and Materials in the right panel",
 			saveLabel: "Saved",
 			draftTitle: "Connecting Browsing Notes Directly to Writing",
 			draftHeading: "# Why keep notes on the page?",
@@ -295,22 +338,37 @@ export const enContent: LPContent = {
 					text: "Clarify how Inbox works as a global space alongside URL notes.",
 				},
 			],
+			backLabel: "Back",
+			searchMaterialsPlaceholder: "Search global materials...",
+			filterHeadingsPlaceholder: "Filter headings...",
+			addNotesLabel: "Add Notes",
+			aiReviewLabel: "AI Review",
+			reviewCountLabel: "Review Notes (2)",
+			weaveLabel: "WEAVE WITH AI",
 		},
 		diary: {
-			title: "Diary Studio: reflect with the day's notes in sight",
+			title: "Diary: review your day's notes and activity",
 			description:
-				"See every note and draft you created that day lined up on the right while capturing key highlights and timestamped reflections.",
+				"Look back at all the notes and timestamped entries you saved across websites during the day to write a daily reflection.",
 			dateLabel: "2026-12-12",
-			highlightsTitle: "Today's Highlights (3/10)",
+			highlightsTitle: "Today's Highlights (2/10)",
 			highlights: [
-				"Unified LP visual direction",
 				"Refined side panel workflow",
 				"Outlined release post in Studio",
 			],
-			entryTimestamp: "[14:40]",
-			entryLines: [
-				"Finished structuring the two-app story between the extension and Basecamp.",
-				"Seeing today's scattered memos lined up on the right makes writing a short daily recap effortless.",
+			entries: [
+				{
+					timestamp: "[09:30]",
+					text: "Spent the morning refining specs in an AI chat. Pulled finalized decisions straight into the side panel so they would not get buried.",
+				},
+				{
+					timestamp: "[14:40]",
+					text: "Finished verifying the Supabase RLS index. Having the alert note pinned on the dashboard let me pick up right where I left off.",
+				},
+				{
+					timestamp: "[19:15]",
+					text: "Seeing today's notes lined up on the right makes writing a daily recap effortless. I now have enough material to draft the release post this weekend.",
+				},
 			],
 			sideTitle: "Notes & Drafts Today (6)",
 			sideNotes: [
@@ -336,12 +394,16 @@ export const enContent: LPContent = {
 					meta: "13:50 · inbox",
 				},
 			],
+			headerTitle: "Diary",
+			saveLabel: "Save",
+			addHighlightPlaceholder: "+ Add key event of the day...",
+			addLabel: "Add",
 		},
 		management: {
 			notes: {
-				title: "Domain notes, search, and tags",
+				title: "Website-based note directory and search",
 				description:
-					"No complex folder trees required. Notes group automatically by domain and date, and stay easy to find across sites with keyword search and tags.",
+					"Notes saved through the Chrome extension are grouped automatically by website. Filter past notes by Info, Alert, Idea, keywords, and tags.",
 				tabs: ["Domains", "Inbox", "Drafts", "Diary"],
 				domains: [
 					{ name: "github.com", count: "14", active: true },
@@ -358,11 +420,17 @@ export const enContent: LPContent = {
 						"Reference issue ID in commit messages",
 					],
 				},
+				sortMostNotes: "Most Notes",
+				sortName: "Name",
+				searchPlaceholder: "Search notes...",
+				findInNotePlaceholder: "Find in note...",
+				editLabel: "Edit",
+				sourceUrlLabel: "Source URL",
 			},
 			activity: {
-				title: "Domain Activity & timeline",
+				title: "Website activity and chronological log",
 				description:
-					"Jump back into your most active sites from Domain Activity or scan your recent work chronologically in the Activity Log.",
+					"Review activity across the sites where you take the most notes, or scan your recent work chronologically.",
 				heading: "Activity Log",
 				todayLabel: "Today (6 items)",
 				entries: [
@@ -388,13 +456,15 @@ export const enContent: LPContent = {
 						summary: "Static i18n routing & canonical hreflang checklist",
 					},
 				],
+				capturedNotesLabel: "Captured Notes",
 			},
 		},
 	},
 	pricing: {
 		eyebrow: "PRICING",
-		title: "Simple, transparent pricing",
-		subtitle: "Start free and upgrade whenever you need unlimited capacity.",
+		title: "All core features are free to use",
+		subtitle:
+			"Core features—including saving notes, search, and writing in Studio and Diary—remain available on the Free plan. If you want to store more notes or work with longer drafts, you can upgrade to the Pro plan from your account settings after signing in.",
 		monthlyLabel: "Monthly",
 		yearlyLabel: "Yearly",
 		yearlyBadge: "20% OFF",
@@ -403,13 +473,13 @@ export const enContent: LPContent = {
 			price: "$0",
 			period: "/ month",
 			description:
-				"Everything you need for daily browsing notes and Basecamp basics.",
+				"Includes all core features for daily note-taking, search, and writing.",
 			features: [
-				"Up to 500 saved notes",
-				"Up to 50 saved drafts",
-				"Chrome Extension & Basecamp sync",
+				"Up to 500 saved notes with Info / Alert / Idea tagging",
+				"Up to 50 saved drafts, journaling, and search",
+				"Sync between Chrome Extension and sitecue Basecamp",
 			],
-			cta: "Start for Free",
+			cta: "Get Started Free",
 		},
 		pro: {
 			name: "Pro",
@@ -418,23 +488,24 @@ export const enContent: LPContent = {
 			period: "/ month",
 			yearlyNote: "Billed $48 yearly",
 			monthlyNote: "Billed monthly",
-			description: "For heavy writers and researchers who want no limits.",
+			description:
+				"For users who want higher limits for notes, character counts, and AI assistance.",
 			features: [
-				"Unlimited notes & drafts",
-				"Expanded character limits",
-				"Higher AI assistance quota",
+				"Unlimited saved notes and drafts",
+				"Expanded character limits per note and draft",
+				"Higher AI rewrite and review quota",
 			],
-			cta: "View Pro Plan",
+			cta: "Sign In to View Pro",
 		},
 		finalCta: {
-			title: "Ready to keep every small note alive?",
-			ctaPrimary: "Add Chrome Extension",
-			ctaSecondary: "Open Basecamp",
+			title: "Ready to keep your notes right where you write them?",
+			ctaPrimary: "View Chrome Extension",
+			ctaSecondary: "Open sitecue Basecamp",
 		},
 	},
 	footer: {
 		privacy: "Privacy Policy",
-		basecamp: "Basecamp",
+		basecamp: "sitecue Basecamp",
 		extension: "Chrome Web Store",
 		copyright: "© 2026 sitecue. All rights reserved.",
 	},

@@ -1,0 +1,53 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+	title: string;
+	url: string;
+	linksOpen?: boolean;
+	label?: string;
+}
+
+const { title, url, linksOpen = false, label } = Astro.props;
+---
+<div class="rounded-2xl bg-white border border-zinc-200 px-3 py-2 shadow-2xs min-w-0">
+	<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+		<div class="min-w-0">
+			<div class="flex items-center gap-1.5 min-w-0">
+				<span class="w-5 h-5 rounded-full flex items-center justify-center text-zinc-400 shrink-0">
+					<Icon name="unlock" class="w-3 h-3" />
+				</span>
+				<p class="text-xs font-bold text-brand truncate flex-1 min-w-0">{title}</p>
+				{label && (
+					<span class="text-[9px] font-mono font-bold bg-brand text-white px-1.5 py-0.5 rounded shrink-0">
+						{label}
+					</span>
+				)}
+				<span
+					class:list={[
+						"inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 border text-zinc-500 shrink-0",
+						linksOpen
+							? "bg-zinc-100 border-zinc-300 text-brand"
+							: "bg-white border-zinc-200",
+					]}
+				>
+					<Icon name="link" class="w-2.5 h-2.5" />
+					<Icon
+						name="chevron-down"
+						class:list={["w-2.5 h-2.5", linksOpen && "rotate-180"]}
+					/>
+				</span>
+			</div>
+			<p class="mt-0.5 text-[10px] text-zinc-400 truncate pl-0.5">{url}</p>
+		</div>
+
+		<div class="flex items-center gap-1 shrink-0">
+			<span class="w-6 h-6 rounded-full border border-zinc-200 bg-white text-zinc-500 flex items-center justify-center">
+				<Icon name="calendar" class="w-3 h-3" />
+			</span>
+			<span class="w-6 h-6 rounded-full border border-zinc-200 bg-zinc-50 text-brand text-[9px] font-semibold flex items-center justify-center">
+				User
+			</span>
+		</div>
+	</div>
+</div>

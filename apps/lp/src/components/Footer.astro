@@ -9,9 +9,11 @@ interface Props {
 
 const { lang = "en" } = Astro.props;
 const content = lang === "ja" ? jaContent : enContent;
-const homeHref = lang === "ja" ? "/ja/" : "/";
+const privacyHref = lang === "ja" ? "/ja/privacy" : "/privacy";
 const extensionUrl =
-	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
+	lang === "ja"
+		? "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak?hl=ja"
+		: "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
 ---
 <footer class="bg-white border-t border-zinc-100">
 	<div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-zinc-500">
@@ -19,17 +21,20 @@ const extensionUrl =
 			<a href="https://app.sitecue.app" class="hover:text-brand transition-colors">
 				{content.footer.basecamp}
 			</a>
-			<a href={extensionUrl} class="hover:text-brand transition-colors">
+			<a
+				href={extensionUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="hover:text-brand transition-colors"
+			>
 				{content.footer.extension}
 			</a>
-			<a href="/privacy" class="hover:text-brand transition-colors">
+			<a href={privacyHref} class="hover:text-brand transition-colors">
 				{content.footer.privacy}
 			</a>
 		</div>
 		<p class="text-zinc-400">
-			<a href={homeHref} class="hover:text-brand transition-colors">
-				{content.footer.copyright}
-			</a>
+			{content.footer.copyright}
 		</p>
 	</div>
 </footer>

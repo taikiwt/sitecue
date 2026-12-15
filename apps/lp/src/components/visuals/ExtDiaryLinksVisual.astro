@@ -1,15 +1,26 @@
 ---
 import type { LPContent } from "../../i18n/types";
+import ExtHeader from "./parts/ExtHeader.astro";
+import Icon from "./parts/Icon.astro";
+import InteractiveHint from "./parts/InteractiveHint.astro";
 
 interface Props {
 	block: LPContent["featuresExtension"]["blocks"]["diaryAndLinks"];
 }
 
 const { block } = Astro.props;
+
+const domainColorClasses = [
+	"bg-domain-blue ring-2 ring-offset-1 ring-zinc-300",
+	"bg-domain-rose",
+	"bg-domain-amber",
+	"bg-domain-emerald",
+	"bg-domain-violet",
+];
 ---
-<div data-ext-dl class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 shadow-sm max-w-md mx-auto">
+<div data-ext-dl class="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 shadow-sm max-w-md mx-auto">
 	<!-- Top Switcher -->
-	<div role="tablist" class="inline-flex items-center gap-1 rounded-full bg-zinc-200/70 p-0.5 text-xs font-medium mb-3">
+	<div role="tablist" class="inline-flex items-center gap-1 rounded-full bg-zinc-200/70 p-0.5 text-xs font-semibold mb-3">
 		<button
 			type="button"
 			role="tab"
@@ -30,83 +41,144 @@ const { block } = Astro.props;
 		</button>
 	</div>
 
-	<!-- Panel 1: Quick Diary Modal -->
-	<div data-dl-panel="diary" class="rounded-xl bg-zinc-200/70 p-4 sm:p-5">
-		<div class="rounded-2xl border border-zinc-200 bg-white p-4 shadow-md space-y-3">
-			<div class="flex items-center justify-between text-xs text-zinc-400">
-				<span class="font-medium text-zinc-500">Page Note ▾</span>
-				<div class="flex items-center gap-1.5">
-					<span class="w-3 h-3 rounded-full bg-info-bg border border-info-border" />
-					<span class="w-3 h-3 rounded-full bg-alert-bg border border-alert-border" />
-					<span class="w-3 h-3 rounded-full bg-idea-bg border border-idea-border" />
-				</div>
-			</div>
-			<p class="text-xs text-zinc-400">{block.diaryModal.pageNotePlaceholder}</p>
+	<!-- Panel 1: Quick Diary Floating Modal (NoteInput.tsx) -->
+	<div data-dl-panel="diary" class="rounded-2xl bg-zinc-200/70 p-4 sm:p-5">
+		<div class="relative rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 pt-6 shadow-md space-y-2.5">
+			<span class="absolute top-2 right-2.5 text-zinc-400">
+				<Icon name="x" class="w-3.5 h-3.5" />
+			</span>
 
-			<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3 flex items-start justify-between gap-3">
-				<div>
+			<!-- Inactive Capsule Island: Page Note -->
+			<div class="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 p-2 rounded-3xl opacity-45">
+				<span class="w-7 h-7 rounded-full bg-white border border-zinc-200 text-info-text flex items-center justify-center shrink-0">
+					<Icon name="info" class="w-3.5 h-3.5" />
+				</span>
+				<div class="min-w-0">
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-[11px] font-bold text-zinc-700">
+							{block.diaryModal.scopeLabel} ▾
+						</span>
+						<div class="flex items-center gap-1">
+							<span class="w-4 h-4 rounded-full bg-info-text text-white flex items-center justify-center">
+								<Icon name="info" class="w-2.5 h-2.5" />
+							</span>
+							<Icon name="alert-triangle" class="w-3 h-3 text-zinc-400" />
+							<Icon name="lightbulb" class="w-3 h-3 text-zinc-400" />
+						</div>
+					</div>
+					<p class="mt-0.5 text-[11px] text-zinc-400 truncate">
+						{block.diaryModal.pageNotePlaceholder}
+					</p>
+				</div>
+				<span class="w-7 h-7 rounded-full bg-brand/15 text-brand/40 flex items-center justify-center shrink-0">
+					<Icon name="send" class="w-3 h-3" />
+				</span>
+			</div>
+
+			<!-- Active Capsule Island: Today's Diary -->
+			<div class="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 p-2.5 rounded-3xl border border-zinc-200 bg-white shadow-2xs">
+				<span class="w-7 h-7 rounded-full bg-zinc-50 border border-zinc-200 text-zinc-500 flex items-center justify-center shrink-0">
+					<Icon name="calendar" class="w-3.5 h-3.5" />
+				</span>
+				<div class="min-w-0">
 					<p class="text-[11px] font-bold text-brand">
 						{block.diaryModal.todayDiaryLabel}
-						<span class="ml-1.5 font-normal text-zinc-400">{block.diaryModal.timestampExample}</span>
+						<span class="ml-1.5 font-mono font-normal text-zinc-400">
+							{block.diaryModal.timestampExample}
+						</span>
 					</p>
-					<p class="mt-1 text-xs text-zinc-700 leading-relaxed">
+					<p class="mt-0.5 text-xs text-zinc-700 leading-relaxed">
 						{block.diaryModal.diaryDraft}
 					</p>
 				</div>
-				<span class="w-7 h-7 rounded-full bg-brand text-white text-xs flex items-center justify-center shrink-0 mt-1">
-					➤
+				<span class="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center shrink-0">
+					<Icon name="send" class="w-3 h-3" />
 				</span>
 			</div>
 		</div>
 	</div>
 
-	<!-- Panel 2: Links & Label -->
-	<div data-dl-panel="links" hidden class="rounded-xl border border-zinc-200 bg-white p-4 space-y-4">
-		<div class="pb-3 border-b border-zinc-100">
-			<p class="text-sm font-bold text-brand">{block.linksPanel.siteTitle}</p>
-			<p class="text-[11px] text-zinc-400">{block.linksPanel.siteDomain}</p>
-		</div>
+	<!-- Panel 2: Expanded Header Links & Domain Settings -->
+	<div data-dl-panel="links" hidden class="space-y-2">
+		<div class="rounded-2xl border border-zinc-200 bg-white p-3 space-y-3">
+			<ExtHeader
+				title={block.linksPanel.siteTitle}
+				url={block.linksPanel.siteDomain}
+				linksOpen={true}
+				label={block.linksPanel.labelValue}
+			/>
 
-		<div>
-			<p class="text-[11px] font-semibold text-zinc-500 mb-2">{block.linksPanel.linksHeading}</p>
-			<div class="space-y-1.5">
-				{block.linksPanel.links.map((link) => (
-					<div class="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-1.5 text-xs">
-						<span class="font-medium text-brand">{link.label}</span>
-						<span class="text-[10px] text-zinc-400">{link.url}</span>
+			<div class="pt-1 border-t border-zinc-100 space-y-2">
+				<div class="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+					<Icon name="link" class="w-3 h-3" />
+					<span>{block.linksPanel.linksHeading}</span>
+				</div>
+
+				<div class="space-y-1">
+					{block.linksPanel.links.map((link, idx) => (
+						<div class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-zinc-50 text-xs">
+							<div class="flex items-center gap-1.5 min-w-0">
+								{idx === 0 ? (
+									<Icon name="arrow-right-left" class="w-3.5 h-3.5 text-brand shrink-0" />
+								) : (
+									<Icon name="globe" class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+								)}
+								<span class="font-medium text-brand truncate">{link.label}</span>
+								{idx === 0 ? (
+									<span class="text-[9px] font-mono text-zinc-500 border border-zinc-200 bg-zinc-50 px-1.5 rounded-full shrink-0">
+										{block.linksPanel.envBadge}
+									</span>
+								) : (
+									<Icon name="external-link" class="w-2.5 h-2.5 text-zinc-400 shrink-0" />
+								)}
+							</div>
+							<div class="flex items-center gap-1.5 text-zinc-400 shrink-0">
+								<Icon name="pencil" class="w-3 h-3" />
+								<Icon name="trash" class="w-3 h-3" />
+							</div>
+						</div>
+					))}
+					<div class="rounded-full border border-dashed border-zinc-300 px-3 py-1.5 text-[11px] text-zinc-400">
+						{block.linksPanel.addLink}
 					</div>
-				))}
-				<div class="rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-xs text-zinc-400">
-					{block.linksPanel.addLink}
 				</div>
 			</div>
-		</div>
 
-		<div class="grid grid-cols-2 gap-3">
-			<div>
-				<p class="text-[11px] font-semibold text-zinc-500 mb-1">{block.linksPanel.labelHeading}</p>
-				<div class="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-brand">
-					{block.linksPanel.labelValue}
+			<div class="pt-2.5 border-t border-zinc-100 space-y-2.5">
+				<div>
+					<p class="text-[11px] font-medium text-zinc-500 mb-1">
+						{block.linksPanel.labelHeading}
+					</p>
+					<div class="rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-brand">
+						{block.linksPanel.labelValue}
+					</div>
 				</div>
-			</div>
-			<div>
-				<p class="text-[11px] font-semibold text-zinc-500 mb-1.5">{block.linksPanel.colorHeading}</p>
-				<div class="flex items-center gap-1.5 pt-1">
-					<span class="w-4 h-4 rounded-full bg-info-text ring-2 ring-offset-1 ring-brand" />
-					<span class="w-4 h-4 rounded-full bg-alert-text" />
-					<span class="w-4 h-4 rounded-full bg-idea-text" />
-					<span class="w-4 h-4 rounded-full bg-zinc-400" />
-				</div>
-			</div>
-		</div>
 
-		<div class="flex justify-end">
-			<span class="rounded-full bg-brand text-white px-4 py-1 text-xs font-semibold">
-				{block.linksPanel.saveLabel}
-			</span>
+				<div>
+					<p class="text-[11px] font-medium text-zinc-500 mb-1.5">
+						{block.linksPanel.colorHeading}
+					</p>
+					<div class="flex items-center gap-2">
+						<Icon name="circle-off" class="w-3.5 h-3.5 text-zinc-400" />
+						{domainColorClasses.map((colorClass) => (
+							<span class:list={["w-4 h-4 rounded-full", colorClass]} />
+						))}
+					</div>
+				</div>
+
+				<div class="flex items-center justify-end gap-2 pt-1">
+					<span class="px-3 py-1 text-[11px] text-zinc-500">
+						{block.linksPanel.cancelLabel}
+					</span>
+					<span class="rounded-full bg-brand text-white px-3.5 py-1 text-[11px] font-semibold">
+						{block.linksPanel.saveLabel}
+					</span>
+				</div>
+			</div>
 		</div>
 	</div>
 </div>
+<InteractiveHint text={block.hint} />
 
 <script>
 	const roots = document.querySelectorAll<HTMLElement>("[data-ext-dl]");

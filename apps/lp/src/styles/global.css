@@ -6,6 +6,7 @@
 
 	/* sitecue 厳選カラーパレット */
 	--color-brand: #062032;
+	--color-brand-sub: #275c82;
 	--color-white: #ffffff;
 	--color-zinc-50: #fafafa;
 	--color-zinc-100: #f4f4f5;
@@ -20,16 +21,32 @@
 	--color-zinc-950: #09090b;
 	--color-transparent: transparent;
 
-	/* ノート種別セマンティックカラー（Info / Alert / Idea） */
-	--color-info-bg: #eff6ff;
-	--color-info-text: #0284c7;
+	/* ノート種別セマンティックカラー（実アプリ準拠: Info / Alert / Idea） */
+	--color-info-bg: #eff8ff;
+	--color-info-text: #38a8f8;
 	--color-info-border: #bae6fd;
-	--color-alert-bg: #fef2f2;
-	--color-alert-text: #e11d48;
+	--color-alert-bg: #fff1f2;
+	--color-alert-text: #fb7176;
 	--color-alert-border: #fecdd3;
-	--color-idea-bg: #fffbeb;
-	--color-idea-text: #d97706;
-	--color-idea-border: #fde68a;
+	--color-idea-bg: #fff7ed;
+	--color-idea-text: #ff8104;
+	--color-idea-border: #fed7aa;
+
+	/* 完了ステータス色 */
+	--color-success: #2dd4bf;
+
+	/* ドメイン設定カラー（Extension Header 設定パネル再現用） */
+	--color-domain-blue: #60a5fa;
+	--color-domain-rose: #fb7185;
+	--color-domain-amber: #fbbf24;
+	--color-domain-emerald: #34d399;
+	--color-domain-violet: #a78bfa;
+
+	/* Studio AIボタン専用アクセントトークン */
+	--color-ai-from: #f3e8ff;
+	--color-ai-to: #fce7f3;
+	--color-ai-text-from: #e9d5ff;
+	--color-ai-text-to: #bfdbfe;
 
 	/* フォント定義 */
 	--font-sans: "Inter", BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans JP", "Noto Sans CJK JP", sans-serif;

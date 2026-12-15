@@ -1,0 +1,53 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+	active?: "home" | "notes";
+	visibility?: "sm" | "lg";
+}
+
+const { active, visibility = "lg" } = Astro.props;
+const displayClass = visibility === "sm" ? "hidden sm:flex" : "hidden lg:flex";
+---
+<div class:list={[displayClass, "p-2.5 bg-white shrink-0"]}>
+	<div class="w-11 bg-brand rounded-full py-2.5 px-1.5 flex flex-col items-center justify-between gap-4 select-none">
+		<!-- 島1: Home -->
+		<div class="w-8 h-8 rounded-full bg-zinc-50 flex items-center justify-center shrink-0">
+			<span
+				class:list={[
+					"w-6 h-6 rounded-full flex items-center justify-center",
+					active === "home" ? "bg-white text-brand shadow-2xs" : "text-zinc-500",
+				]}
+			>
+				<Icon name="home" class="w-3.5 h-3.5" />
+			</span>
+		</div>
+
+		<!-- 島2: sitecueロゴ / 検索 / ノート -->
+		<div class="w-8 rounded-full bg-zinc-50 py-1.5 flex flex-col items-center gap-2 shrink-0">
+			<img
+				src="/logo.svg"
+				alt=""
+				width="22"
+				height="22"
+				class="w-5.5 h-5.5 object-contain"
+			/>
+			<span class="w-6 h-6 rounded-full flex items-center justify-center text-zinc-500">
+				<Icon name="search" class="w-3.5 h-3.5" />
+			</span>
+			<span
+				class:list={[
+					"w-6 h-6 rounded-full flex items-center justify-center",
+					active === "notes" ? "bg-white text-brand shadow-2xs" : "text-zinc-500",
+				]}
+			>
+				<Icon name="library" class="w-3.5 h-3.5" />
+			</span>
+		</div>
+
+		<!-- 島3: User -->
+		<div class="w-8 h-8 rounded-full bg-zinc-50 flex items-center justify-center shrink-0">
+			<span class="text-[9px] font-semibold text-brand">User</span>
+		</div>
+	</div>
+</div>

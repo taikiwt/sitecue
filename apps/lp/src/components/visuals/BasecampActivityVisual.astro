@@ -1,5 +1,6 @@
 ---
 import type { LPContent, NoteMarker } from "../../i18n/types";
+import Icon from "./parts/Icon.astro";
 
 interface Props {
 	activity: LPContent["featuresBasecamp"]["management"]["activity"];
@@ -13,21 +14,47 @@ const dotClasses: Record<NoteMarker, string> = {
 	idea: "bg-idea-text",
 };
 ---
-<div class="rounded-xl border border-zinc-200 bg-white p-4 min-h-[222px]">
-	<div class="flex items-center justify-between pb-2.5 border-b border-zinc-100">
-		<span class="text-xs font-bold text-brand">{activity.heading}</span>
-		<span class="text-[11px] text-zinc-400">{activity.todayLabel}</span>
+<div class="rounded-xl border border-zinc-200 bg-white p-4 min-h-[240px]">
+	<div class="flex items-center gap-1.5 pb-3 border-b border-zinc-100">
+		<Icon name="activity" class="w-4 h-4 text-zinc-400 shrink-0" />
+		<span class="text-sm font-bold text-brand">{activity.heading}</span>
 	</div>
 
-	<ul class="mt-3 space-y-2.5">
-		{activity.entries.map((entry) => (
-			<li class="flex items-start gap-2.5 text-xs">
-				<span class:list={["mt-1.5 w-2 h-2 rounded-full shrink-0", dotClasses[entry.marker]]} />
-				<div class="min-w-0">
-					<span class="font-semibold text-brand mr-1.5">{entry.domain}</span>
-					<span class="text-zinc-600 text-[11px]">{entry.summary}</span>
-				</div>
-			</li>
-		))}
-	</ul>
+	<!-- Timeline Track -->
+	<div class="mt-3.5 border-l border-zinc-200 ml-1.5 pl-4 space-y-2.5">
+		<div class="relative">
+			<span class="absolute -left-[21px] top-1 w-2 h-2 rounded-full bg-zinc-300 ring-4 ring-white" />
+			<p class="text-xs font-bold text-brand">{activity.todayLabel}</p>
+		</div>
+
+		<div class="pl-2 border-l border-zinc-100 space-y-2">
+			<div class="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+				<Icon name="file-text" class="w-3 h-3" />
+				<span>{activity.capturedNotesLabel}</span>
+			</div>
+
+			<ul class="space-y-2">
+				{activity.entries.map((entry) => {
+					const isInbox =
+						entry.domain.toLowerCase() === "inbox" ||
+						entry.domain === "インボックス";
+					return (
+						<li class="flex items-center gap-2 text-xs min-w-0">
+							<span class:list={["w-1.5 h-1.5 rounded-full shrink-0", dotClasses[entry.marker]]} />
+							{isInbox ? (
+								<Icon name="zap" class="w-3 h-3 text-idea-text shrink-0" />
+							) : (
+								<Icon name="globe" class="w-3 h-3 text-zinc-400 shrink-0" />
+							)}
+							<span class="font-semibold text-brand shrink-0">{entry.domain}</span>
+							<span class="text-zinc-300 shrink-0">•</span>
+							<span class="text-zinc-500 text-[11px] truncate min-w-0">
+								{entry.summary}
+							</span>
+						</li>
+					);
+				})}
+			</ul>
+		</div>
+	</div>
 </div>

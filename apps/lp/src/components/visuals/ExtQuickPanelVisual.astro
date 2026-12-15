@@ -1,5 +1,7 @@
 ---
 import type { LPContent } from "../../i18n/types";
+import Icon from "./parts/Icon.astro";
+import InteractiveHint from "./parts/InteractiveHint.astro";
 
 interface Props {
 	block: LPContent["featuresExtension"]["blocks"]["quickPanel"];
@@ -7,97 +9,174 @@ interface Props {
 
 const { block } = Astro.props;
 ---
-<div data-ext-quick class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 shadow-sm max-w-md mx-auto">
-	<!-- Quick Panel Header -->
-	<div class="rounded-xl border border-zinc-200 bg-white p-3">
-		<div class="flex items-center justify-between gap-2">
-			<div role="tablist" class="inline-flex items-center gap-1 rounded-full bg-zinc-100 p-0.5 text-xs font-medium">
+<div data-ext-quick class="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 shadow-sm max-w-md mx-auto">
+	<!-- Quick Panel Card -->
+	<div class="rounded-2xl border border-zinc-200 bg-white overflow-hidden">
+		<!-- Row 1: Tabs & Container Actions -->
+		<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-100">
+			<div role="tablist" class="inline-flex items-center gap-1 text-xs font-semibold">
 				<button
 					type="button"
 					role="tab"
 					aria-selected="true"
 					data-qp-btn="note"
-					class="px-3 py-1 rounded-full bg-brand text-white transition-colors cursor-pointer"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand text-white transition-colors cursor-pointer"
 				>
-					{block.tabs.note}
+					<Icon name="file-text" class="w-3.5 h-3.5" />
+					<span>{block.tabs.note}</span>
+					<span data-qp-chev-open="note">
+						<Icon name="chevron-down" class="w-3 h-3" />
+					</span>
+					<span data-qp-chev-closed="note" hidden>
+						<Icon name="chevron-right" class="w-3 h-3" />
+					</span>
 				</button>
 				<button
 					type="button"
 					role="tab"
 					aria-selected="false"
 					data-qp-btn="command"
-					class="px-3 py-1 rounded-full text-zinc-600 hover:text-brand transition-colors cursor-pointer"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-zinc-500 hover:text-brand hover:bg-zinc-100 transition-colors cursor-pointer"
 				>
-					{block.tabs.command}
+					<Icon name="terminal" class="w-3.5 h-3.5" />
+					<span>{block.tabs.command}</span>
+					<span data-qp-chev-open="command" hidden>
+						<Icon name="chevron-down" class="w-3 h-3" />
+					</span>
+					<span data-qp-chev-closed="command">
+						<Icon name="chevron-right" class="w-3 h-3" />
+					</span>
 				</button>
 			</div>
 
-			<button
-				type="button"
-				data-qp-expand
-				data-label-expand={block.expandLabel}
-				data-label-collapse={block.collapseLabel}
-				aria-pressed="false"
-				class="text-[11px] font-medium text-zinc-500 hover:text-brand px-2 py-1 rounded-md border border-zinc-200 cursor-pointer"
-			>
-				{block.expandLabel}
-			</button>
+			<div class="flex items-center gap-1 shrink-0">
+				<span
+					data-qp-eye
+					class="w-7 h-7 rounded-full text-zinc-400 flex items-center justify-center"
+				>
+					<Icon name="eye" class="w-3.5 h-3.5" />
+				</span>
+				<button
+					type="button"
+					data-qp-expand
+					aria-pressed="false"
+					title={block.expandLabel}
+					data-label-expand={block.expandLabel}
+					data-label-collapse={block.collapseLabel}
+					class="w-7 h-7 rounded-full text-zinc-500 hover:text-brand hover:bg-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+				>
+					<span data-icon-max>
+						<Icon name="maximize" class="w-3.5 h-3.5" />
+					</span>
+					<span data-icon-min hidden>
+						<Icon name="minimize" class="w-3.5 h-3.5" />
+					</span>
+				</button>
+			</div>
 		</div>
 
 		<!-- Note Panel -->
-		<div data-qp-panel="note" class="mt-3">
-			<div class="flex items-center justify-end gap-1.5 pb-2 border-b border-zinc-100">
-				<span class="rounded-full border border-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
-					↗ {block.sendToNote}
-				</span>
-				<span class="rounded-full border border-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
-					↗ {block.sendToDiary}
-				</span>
+		<div data-qp-panel="note">
+			<!-- Row 2: Text Action Bar -->
+			<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-100">
+				<div class="flex items-center gap-1 text-zinc-400">
+					<span class="w-6 h-6 rounded-full flex items-center justify-center">
+						<Icon name="eraser" class="w-3.5 h-3.5" />
+					</span>
+					<span class="w-6 h-6 rounded-full flex items-center justify-center">
+						<Icon name="copy" class="w-3.5 h-3.5" />
+					</span>
+				</div>
+				<div class="flex items-center gap-1.5">
+					<span class="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
+						<Icon name="send" class="w-3 h-3" />
+						<span>{block.sendToNote}</span>
+					</span>
+					<span class="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600">
+						<Icon name="send" class="w-3 h-3" />
+						<span>{block.sendToDiary}</span>
+					</span>
+				</div>
 			</div>
-			<div data-qp-note-body class="mt-3 space-y-1.5 text-xs text-zinc-700 leading-relaxed min-h-[120px] transition-all">
+			<div
+				data-qp-note-body
+				class="px-3.5 py-3 space-y-1.5 text-xs font-mono text-brand leading-relaxed min-h-[128px] transition-all"
+			>
 				{block.noteLines.map((line) => (
 					<p>{line}</p>
 				))}
-				<p class="pt-3 text-[11px] text-zinc-400">{block.localSavedNote}</p>
+				<p class="pt-3 text-[11px] text-zinc-400 font-sans">
+					{block.localSavedNote}
+				</p>
 			</div>
 		</div>
 
 		<!-- Command Panel -->
-		<div data-qp-panel="command" hidden class="mt-3">
-			<div class="rounded-xl bg-zinc-900 text-zinc-100 p-3.5">
-				<div class="flex items-center justify-between gap-2 pb-2.5 border-b border-zinc-800">
-					<span class="text-[10px] font-semibold tracking-wider text-zinc-400">
+		<div data-qp-panel="command" hidden class="p-2.5">
+			<div class="rounded-xl bg-zinc-900 text-zinc-100 overflow-hidden">
+				<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800">
+					<div class="flex items-center gap-1">
+						<span class="w-6 h-6 rounded-full text-zinc-400 flex items-center justify-center">
+							<Icon name="eraser" class="w-3.5 h-3.5" />
+						</span>
+						<button
+							type="button"
+							data-copy-btn
+							data-copy-text={block.commandText}
+							data-label-copy={block.copyLabel}
+							data-label-copied={block.copiedLabel}
+							title={block.copyLabel}
+							class="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 hover:text-white px-2 py-0.5 rounded-full hover:bg-zinc-800 transition-colors cursor-pointer"
+						>
+							<span data-copy-icon>
+								<Icon name="copy" class="w-3.5 h-3.5" />
+							</span>
+							<span data-copied-icon hidden class="text-info-text">
+								<Icon name="check" class="w-3.5 h-3.5" />
+							</span>
+							<span data-copy-label>{block.copyLabel}</span>
+						</button>
+					</div>
+					<span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
 						{block.commandLabel}
 					</span>
-					<button
-						type="button"
-						data-copy-btn
-						data-copy-text={block.commandText}
-						data-label-copy={block.copyLabel}
-						data-label-copied={block.copiedLabel}
-						class="text-[11px] font-medium text-zinc-300 hover:text-white px-2 py-0.5 rounded bg-zinc-800 cursor-pointer"
-					>
-						{block.copyLabel}
-					</button>
 				</div>
-				<pre class="mt-3 text-xs font-mono text-zinc-100 overflow-x-auto"><code>{block.commandText}</code></pre>
+				<pre class="p-3.5 text-xs font-mono text-zinc-100 overflow-x-auto min-h-[84px]"><code>{block.commandText}</code></pre>
 			</div>
 		</div>
 	</div>
 
-	<!-- Lower Scope Bar (hidden when expanded) -->
-	<div data-qp-lower class="mt-3 space-y-2.5">
-		<div class="grid grid-cols-3 rounded-full bg-white border border-zinc-200 p-0.5 text-[11px] font-medium text-center text-zinc-500">
-			<span class="rounded-full bg-brand text-white py-1">Page</span>
-			<span class="py-1">Domain</span>
-			<span class="py-1">Inbox</span>
+	<!-- Lower Scope Bar & List Preview (hidden when expanded) -->
+	<div data-qp-lower class="mt-2.5 space-y-2">
+		<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+			<div class="grid grid-cols-3 rounded-full bg-white border border-zinc-200 p-0.5 text-[11px] font-bold text-center text-zinc-500">
+				<span class="py-1 truncate px-1">{block.scopeTabs.page}</span>
+				<span class="rounded-full bg-brand text-white py-1 truncate px-1">
+					{block.scopeTabs.domain}
+				</span>
+				<span class="py-1 truncate px-1">{block.scopeTabs.inbox}</span>
+			</div>
+			<div class="flex items-center gap-1 shrink-0">
+				<span class="w-6 h-6 rounded-full bg-white border border-zinc-200 text-zinc-400 flex items-center justify-center">
+					<Icon name="sliders" class="w-3 h-3" />
+				</span>
+				<span class="w-6 h-6 rounded-full bg-white border border-zinc-200 text-zinc-400 flex items-center justify-center">
+					<Icon name="maximize" class="w-3 h-3" />
+				</span>
+			</div>
 		</div>
-		<div class="rounded-xl border border-zinc-200 bg-white p-4 text-center">
-			<div class="mx-auto w-20 h-2 rounded bg-zinc-200" />
-			<div class="mx-auto mt-2 w-32 h-2 rounded bg-zinc-100" />
+		<div class="flex justify-center">
+			<span class="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center shadow-xs">
+				<Icon name="plus" class="w-3.5 h-3.5" />
+			</span>
+		</div>
+		<div class="rounded-xl border border-zinc-200 bg-white p-3 space-y-2 opacity-70">
+			<div class="h-2.5 w-24 rounded bg-zinc-200" />
+			<div class="h-2 w-4/5 rounded bg-zinc-100" />
 		</div>
 	</div>
 </div>
+<InteractiveHint text={block.hint} />
 
 <script>
 	const roots = document.querySelectorAll<HTMLElement>("[data-ext-quick]");
@@ -107,7 +186,10 @@ const { block } = Astro.props;
 
 		const buttons = root.querySelectorAll<HTMLButtonElement>("[data-qp-btn]");
 		const panels = root.querySelectorAll<HTMLElement>("[data-qp-panel]");
+		const eyeIcon = root.querySelector<HTMLElement>("[data-qp-eye]");
 		const expandBtn = root.querySelector<HTMLButtonElement>("[data-qp-expand]");
+		const iconMax = root.querySelector<HTMLElement>("[data-icon-max]");
+		const iconMin = root.querySelector<HTMLElement>("[data-icon-min]");
 		const noteBody = root.querySelector<HTMLElement>("[data-qp-note-body]");
 		const lower = root.querySelector<HTMLElement>("[data-qp-lower]");
 		const copyBtn = root.querySelector<HTMLButtonElement>("[data-copy-btn]");
@@ -116,14 +198,22 @@ const { block } = Astro.props;
 			btn.addEventListener("click", () => {
 				const target = btn.dataset.qpBtn;
 				for (const b of buttons) {
-					const active = b.dataset.qpBtn === target;
+					const key = b.dataset.qpBtn ?? "";
+					const active = key === target;
 					b.setAttribute("aria-selected", active ? "true" : "false");
 					b.classList.toggle("bg-brand", active);
 					b.classList.toggle("text-white", active);
-					b.classList.toggle("text-zinc-600", !active);
+					b.classList.toggle("text-zinc-500", !active);
+					const chevOpen = b.querySelector<HTMLElement>(`[data-qp-chev-open="${key}"]`);
+					const chevClosed = b.querySelector<HTMLElement>(`[data-qp-chev-closed="${key}"]`);
+					if (chevOpen) chevOpen.hidden = !active;
+					if (chevClosed) chevClosed.hidden = active;
 				}
 				for (const p of panels) {
 					p.hidden = p.dataset.qpPanel !== target;
+				}
+				if (eyeIcon) {
+					eyeIcon.hidden = target !== "note";
 				}
 			});
 		}
@@ -133,12 +223,17 @@ const { block } = Astro.props;
 				const expanded = expandBtn.getAttribute("aria-pressed") === "true";
 				const next = !expanded;
 				expandBtn.setAttribute("aria-pressed", next ? "true" : "false");
-				expandBtn.textContent = next
+				expandBtn.classList.toggle("bg-brand", next);
+				expandBtn.classList.toggle("text-white", next);
+				expandBtn.classList.toggle("text-zinc-500", !next);
+				expandBtn.title = next
 					? (expandBtn.dataset.labelCollapse ?? "")
 					: (expandBtn.dataset.labelExpand ?? "");
+				if (iconMax) iconMax.hidden = next;
+				if (iconMin) iconMin.hidden = !next;
 				lower.hidden = next;
-				noteBody.classList.toggle("min-h-[210px]", next);
-				noteBody.classList.toggle("min-h-[120px]", !next);
+				noteBody.classList.toggle("min-h-[220px]", next);
+				noteBody.classList.toggle("min-h-[128px]", !next);
 			});
 		}
 
@@ -148,9 +243,16 @@ const { block } = Astro.props;
 				if (navigator.clipboard && text) {
 					navigator.clipboard.writeText(text).catch(() => {});
 				}
-				copyBtn.textContent = copyBtn.dataset.labelCopied ?? "Copied";
+				const copyIcon = copyBtn.querySelector<HTMLElement>("[data-copy-icon]");
+				const copiedIcon = copyBtn.querySelector<HTMLElement>("[data-copied-icon]");
+				const labelEl = copyBtn.querySelector<HTMLElement>("[data-copy-label]");
+				if (copyIcon) copyIcon.hidden = true;
+				if (copiedIcon) copiedIcon.hidden = false;
+				if (labelEl) labelEl.textContent = copyBtn.dataset.labelCopied ?? "Copied";
 				setTimeout(() => {
-					copyBtn.textContent = copyBtn.dataset.labelCopy ?? "Copy";
+					if (copyIcon) copyIcon.hidden = false;
+					if (copiedIcon) copiedIcon.hidden = true;
+					if (labelEl) labelEl.textContent = copyBtn.dataset.labelCopy ?? "Copy";
 				}, 1500);
 			});
 		}

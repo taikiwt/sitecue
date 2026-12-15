@@ -28,11 +28,11 @@ const canonicalPath = lang === "ja" ? "/ja/" : "/";
 	showSectionNav={true}
 >
 	<main>
-		<Hero content={content.hero} />
+		<Hero content={content.hero} lang={lang} />
 		<Concept content={content.concept} />
 		<TwoApps content={content.twoApps} />
 		<FeatureExtension content={content.featuresExtension} />
 		<FeatureBasecamp content={content.featuresBasecamp} />
-		<Pricing content={content.pricing} />
+		<Pricing content={content.pricing} lang={lang} />
 	</main>
 </Layout>
