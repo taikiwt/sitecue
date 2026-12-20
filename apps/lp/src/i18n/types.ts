@@ -2,6 +2,55 @@ export type Locale = "en" | "ja";
 
 export type NoteMarker = "info" | "alert" | "idea";
 
+export type IconName =
+	| "home"
+	| "search"
+	| "library"
+	| "lock"
+	| "unlock"
+	| "link"
+	| "chevron-down"
+	| "chevron-right"
+	| "calendar"
+	| "file-text"
+	| "terminal"
+	| "eye"
+	| "maximize"
+	| "minimize"
+	| "eraser"
+	| "copy"
+	| "check"
+	| "send"
+	| "info"
+	| "alert-triangle"
+	| "lightbulb"
+	| "grip-vertical"
+	| "pencil"
+	| "trash"
+	| "star"
+	| "pin"
+	| "sliders"
+	| "plus"
+	| "arrow-left"
+	| "undo"
+	| "redo"
+	| "more-horizontal"
+	| "sparkles"
+	| "layers"
+	| "activity"
+	| "folder-open"
+	| "globe"
+	| "x"
+	| "arrow-right-left"
+	| "circle-off"
+	| "zap"
+	| "edit-3"
+	| "square-check"
+	| "list-checks"
+	| "external-link"
+	| "rotate-ccw"
+	| "panel-right";
+
 export interface DemoNote {
 	id: string;
 	marker: NoteMarker;
@@ -27,6 +76,7 @@ export interface LPContent {
 	};
 	hero: {
 		title: string;
+		titleSub: string;
 		description: string;
 		ctaPrimary: string;
 		ctaSecondary: string;
@@ -44,6 +94,25 @@ export interface LPContent {
 			extPageTitle: string;
 			extPageUrl: string;
 			extNotes: ReadonlyArray<DemoNote>;
+			todayTitle: string;
+			todayMonthYear: string;
+			todayDay: string;
+			todayWeekday: string;
+			appendDiaryLabel: string;
+			todayCount: string;
+			todayCountLabel: string;
+			activitiesLabel: string;
+			notesCountNum: string;
+			draftsCountNum: string;
+			recentItemsLabel: string;
+			openLabel: string;
+			extQuickNoteTab: string;
+			extQuickCmdTab: string;
+			extScopeTabs: {
+				page: string;
+				domain: string;
+				inbox: string;
+			};
 		};
 	};
 	concept: {
@@ -58,6 +127,7 @@ export interface LPContent {
 	twoApps: {
 		eyebrow: string;
 		title: string;
+		subtitle: string;
 		extension: {
 			badge: string;
 			title: string;
@@ -74,7 +144,9 @@ export interface LPContent {
 	featuresExtension: {
 		eyebrow: string;
 		title: string;
+		titleSub: string;
 		subtitle: string;
+		note: string;
 		blocks: {
 			anchoredNotes: {
 				title: string;
@@ -92,10 +164,13 @@ export interface LPContent {
 					domain: ReadonlyArray<DemoNote>;
 					inbox: ReadonlyArray<DemoNote>;
 				};
+				quickNoteTab: string;
+				quickCmdTab: string;
 			};
 			quickPanel: {
 				title: string;
 				description: string;
+				hint: string;
 				tabs: {
 					note: string;
 					command: string;
@@ -110,10 +185,16 @@ export interface LPContent {
 				noteLines: ReadonlyArray<string>;
 				commandLabel: string;
 				commandText: string;
+				scopeTabs: {
+					page: string;
+					domain: string;
+					inbox: string;
+				};
 			};
 			diaryAndLinks: {
 				title: string;
 				description: string;
+				hint: string;
 				tabs: {
 					diary: string;
 					links: string;
@@ -123,6 +204,7 @@ export interface LPContent {
 					todayDiaryLabel: string;
 					diaryDraft: string;
 					timestampExample: string;
+					scopeLabel: string;
 				};
 				linksPanel: {
 					siteTitle: string;
@@ -134,6 +216,8 @@ export interface LPContent {
 					labelValue: string;
 					colorHeading: string;
 					saveLabel: string;
+					cancelLabel: string;
+					envBadge: string;
 				};
 			};
 		};
@@ -145,6 +229,7 @@ export interface LPContent {
 		studio: {
 			title: string;
 			description: string;
+			hint: string;
 			saveLabel: string;
 			draftTitle: string;
 			draftHeading: string;
@@ -157,6 +242,13 @@ export interface LPContent {
 			materials: ReadonlyArray<DemoNote>;
 			outlineItems: ReadonlyArray<{ level: 1 | 2; text: string }>;
 			reviewItems: ReadonlyArray<{ tag: string; text: string }>;
+			backLabel: string;
+			searchMaterialsPlaceholder: string;
+			filterHeadingsPlaceholder: string;
+			addNotesLabel: string;
+			aiReviewLabel: string;
+			reviewCountLabel: string;
+			weaveLabel: string;
 		};
 		diary: {
 			title: string;
@@ -164,10 +256,16 @@ export interface LPContent {
 			dateLabel: string;
 			highlightsTitle: string;
 			highlights: ReadonlyArray<string>;
-			entryTimestamp: string;
-			entryLines: ReadonlyArray<string>;
+			entries: ReadonlyArray<{
+				timestamp: string;
+				text: string;
+			}>;
 			sideTitle: string;
 			sideNotes: ReadonlyArray<DemoNote>;
+			headerTitle: string;
+			saveLabel: string;
+			addHighlightPlaceholder: string;
+			addLabel: string;
 		};
 		management: {
 			notes: {
@@ -185,6 +283,12 @@ export interface LPContent {
 					title: string;
 					bullets: ReadonlyArray<string>;
 				};
+				sortMostNotes: string;
+				sortName: string;
+				searchPlaceholder: string;
+				findInNotePlaceholder: string;
+				editLabel: string;
+				sourceUrlLabel: string;
 			};
 			activity: {
 				title: string;
@@ -196,6 +300,7 @@ export interface LPContent {
 					marker: NoteMarker;
 					summary: string;
 				}>;
+				capturedNotesLabel: string;
 			};
 		};
 	};

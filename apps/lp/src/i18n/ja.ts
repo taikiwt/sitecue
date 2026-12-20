@@ -3,24 +3,25 @@ import type { LPContent } from "./types";
 export const jaContent: LPContent = {
 	lang: "ja",
 	meta: {
-		title: "sitecue — 小さなメモを埋もれさせず、文章へつなげるノートアプリ",
+		title: "sitecue — 「どこにどう書こう」をなくすノートアプリ",
 		description:
-			"閲覧中のページにメモを残せるChrome拡張機能と、記録の管理・振り返り・執筆を行うWebアプリ（Basecamp）。書いたメモを死なせず、日々の記録から文章作成までを支えます。",
+			"sitecueは、メモをWebサイト（URL）に紐づけ、Info・Alert・Ideaの3種類に分類して保管するノートサービスです。Chrome拡張機能とWebサイト版「sitecue Basecamp」で、メモの保存から整理・記事や日記の執筆まで行えます。",
 		ogLocale: "ja_JP",
 	},
 	nav: {
-		concept: "コンセプト",
+		concept: "特徴",
 		features: "機能",
 		pricing: "料金",
 		login: "Basecampを開く",
-		getExtension: "拡張機能を追加",
+		getExtension: "拡張機能を見る",
 	},
 	hero: {
-		title: "小さなメモを埋もれさせず、文章へつなげる。",
+		title: "「どこにどう書こう」をなくすノートアプリ。",
+		titleSub: "sitecueが、あなたのメモを書いたその場で預かります。",
 		description:
-			"閲覧中のページにメモを残せる「Chrome拡張機能」と、記録を一覧・執筆できる「Webアプリ（Basecamp）」。2つのアプリが連携し、日々のメモから振り返りや文章作成までを支えます。",
-		ctaPrimary: "Chrome拡張機能を追加（無料）",
-		ctaSecondary: "Webアプリを開く",
+			"sitecueは、メモをWebサイト（URL）に紐づけ、Info・Alert・Ideaの3種類に分類して保管するノートサービスです。ブラウザ作業中のメモや思いつきをその場に残せるほか、開いているページを簡易的なテキスト編集やToDo管理の作業場として使えます。集まったメモをもとに、記事や日記を執筆することもできます。",
+		ctaPrimary: "拡張機能を見る",
+		ctaSecondary: "仕組みを見る",
 		visual: {
 			weeklyTitle: "過去7日間の活動",
 			weeklyCount: "42",
@@ -61,70 +62,99 @@ export const jaContent: LPContent = {
 					title: "キーボード操作の強化",
 					body: "j / k でノート一覧の上下移動、/ で検索バーにフォーカス。",
 				},
+				{
+					id: "hero-3",
+					marker: "info",
+					title: "PR作成前の確認コマンド",
+					body: "bun x @biomejs/biome check を実行してからレビュー依頼を出す。",
+				},
 			],
+			todayTitle: "今日の活動",
+			todayMonthYear: "2026年12月",
+			todayDay: "12",
+			todayWeekday: "土曜日",
+			appendDiaryLabel: "+ 今日の日記に追記",
+			todayCount: "22",
+			todayCountLabel: "件（ノート・ドラフト作成）",
+			activitiesLabel: "活動",
+			notesCountNum: "39",
+			draftsCountNum: "3",
+			recentItemsLabel: "最近のアイテム",
+			openLabel: "開く",
+			extQuickNoteTab: "ノート",
+			extQuickCmdTab: "コマンド",
+			extScopeTabs: {
+				page: "ページ",
+				domain: "ドメイン",
+				inbox: "インボックス",
+			},
 		},
 	},
 	concept: {
-		eyebrow: "CONCEPT",
-		title: "小さなメモを、生きたまま使い切る。",
+		eyebrow: "WHY SITECUE",
+		title: "sitecue で変わる 3 つのこと",
 		items: [
 			{
 				step: "01",
-				title: "気軽に生み出す",
+				title: "「どこにどう書こう」と迷わなくなる",
 				description:
-					"書く場所に迷って作業を止めない。今いる場所（ブラウザ）のすぐ横で、思いつきや走り書きを気楽に書き出せます。",
+					"保存先は開いているWebサイト（URL）に決まっており、分類も Info（情報）・Alert（注意）・Idea（アイディア）の3種類から選ぶだけです。フォルダ分けや書き方に悩まず、思いついた瞬間にメモの種類を示して書き出せます。",
 			},
 			{
 				step: "02",
-				title: "埋もれさせず生かす",
+				title: "よく使うWebサイトに、簡易的な作業場を持てる",
 				description:
-					"閲覧中のURLやドメインに紐づけて残すため、次にそのページを開いた瞬間に過去のメモと自動で再会できます。",
+					"そのサイト専用のメモやToDoリストを置いておけるため、簡易的なプロジェクト管理のように使えます。広いスペースの「クイックパネル」を使えば、そのサイトでやり取りする文章の下書きも行えます。",
 			},
 			{
 				step: "03",
-				title: "成果へ育てる",
+				title: "集まったメモを活用して、日記や記事を書ける",
 				description:
-					"ゼロから文章を書く心理的なハードルを下げる。日々残した小さなメモを横に並べながら、日記や記事・SNSへ仕上げられます。",
+					"各Webサイトで残したメモはすべて一覧にまとまり、日記や記事の執筆にそのまま活用できます。白紙からゼロで書き始めるのではなく、自分が日々残したメモを横に並べながら文章を組み立てられます。",
 			},
 		],
 	},
 	twoApps: {
-		eyebrow: "WORKFLOW",
-		title: "2つのアプリが連携するワークフロー",
+		eyebrow: "TWO TOOLS",
+		title: "ブラウザだけで使える、2つの入り口",
+		subtitle:
+			"sitecueはブラウザだけで使えるサービスです。どの端末のブラウザからでもログインして自分のノートにアクセスできます。（※拡張機能版は現在Chromeブラウザに対応しています）",
 		extension: {
 			badge: "CHROME EXTENSION",
-			title: "現場での記録と簡易作業台",
+			title: "Chrome拡張機能",
 			description:
-				"ブラウザのサイドパネルに常駐し、調べものや作業を止めずにメモやコマンド控え、日記を残せます。",
+				"sitecueのChrome拡張機能をインストールすると、ブラウザのサイドパネルで作業できるようになります。開いているページのメモをその場で読み書きできるほか、返信文やプロンプトなどを広いスペースで考えながら下書きできるパネルや、日記の入力欄も備えています。",
 			bullets: [
-				"URL / ドメイン連動ノートとグローバルなInbox",
-				"Quick Panel（一時メモ・コマンド控え）",
-				"タイムスタンプ付き日記追記とサイト別リンク・ラベル",
+				"開いているページ・Webサイト単位のメモと、どこからでも見られるInbox",
+				"広いスペースで下書きやコマンド控えを扱えるクイックパネル",
+				"現在時刻付きの日記追記と、サイト別の関連リンク・ラベル管理",
 			],
 		},
 		basecamp: {
-			badge: "WEB APP / BASECAMP",
-			title: "記録の管理と執筆スタジオ",
+			badge: "WEB APP / SITECUE BASECAMP",
+			title: "Webサイト版「sitecue Basecamp」",
 			description:
-				"大きな画面で全記録を見渡し、検索・タグ絞り込み・振り返り・長文執筆を行うための拠点です。",
+				"Webサイト版は、どの端末のブラウザからでもログインしてメモの管理や執筆ができます。各Webサイトで使うメモの整理や、発信・作業の準備を行うための拠点という意味を込めて「sitecue Basecamp」と呼んでいます。",
 			bullets: [
-				"ドメイン別ノート管理とキーワード検索・タグ絞り込み",
-				"資料を並べながら書ける執筆エディタ「Studio」",
-				"1日を振り返る「Diary Studio」と活動ダッシュボード",
+				"Webサイト別の自動一覧と、分類・キーワード・タグでの検索",
+				"メモを横に並べて書ける執筆エディタ「Studio」",
+				"その日のメモを見ながら1日を振り返る「Diary」",
 			],
 		},
 	},
 	featuresExtension: {
 		eyebrow: "CHROME EXTENSION",
-		title: "見ているその場で書き、再訪時に自動で呼び出す",
+		title: "ブラウザのサイドパネルで、",
+		titleSub: "ページごとのメモと下書きを扱う",
 		subtitle:
-			"タブを切り替えずに思考を外へ逃がし、必要な瞬間に取り出せるサイドパネル環境。",
+			"開いているページに紐づくメモの保存から、返信文の下書きや日記の追記まで、画面を離れずに行えます。",
+		note: "※公式サポート対象はGoogle Chromeです（Braveなど一部のChromium系ブラウザでも動作する場合があります）。",
 		blocks: {
 			anchoredNotes: {
-				title: "開いているページ・サイトごとに自動で切り替わるノート",
+				title: "ページ・サイト単位の連動メモと Inbox",
 				description:
-					"Page / Domain / Inbox の3スコープで管理。Info・Alert・Idea の3色マーカー、ピン留め、完了チェック（Resolve）、Markdown記述に対応しています。",
-				hint: "タブ切替や完了チェックを試せます",
+					"開いているページ単位、またはWebサイト全体単位でメモやToDoリストを保存できます。メモには Info（情報）・Alert（注意）・Idea（アイディア）のマークを付けられるため、あとから見返したときに内容の性質を一目で把握できます。特定のサイトに紐づけたくないメモは「Inbox」に置けます。",
+				hint: "タブの切替や、バッジクリックでの完了チェックを試せます",
 				mockUrl: "docs.example.com/guide/architecture",
 				mockPageTitle: "アーキテクチャ設計ガイド",
 				tabs: {
@@ -179,11 +209,14 @@ export const jaContent: LPContent = {
 						},
 					],
 				},
+				quickNoteTab: "ノート",
+				quickCmdTab: "コマンド",
 			},
 			quickPanel: {
-				title: "一時メモとコマンド控えをすぐ呼び出せる Quick Panel",
+				title: "広いスペースで考えながら書ける\nクイックパネル",
 				description:
-					"ローカルに即時保存されタブを移動しても消えない一時メモ（Note）は、全画面表示や Note / Diary へのワンクリック転送に対応。よく使うコマンド（Command）もすぐコピーできます。",
+					"タブを切り替えても内容が消えないクイックパネルを備えています。右上の拡大ボタンでパネルいっぱいに広げられるため、SNSの返信文やAIへのプロンプトなどを広いスペースで落ち着いて考えながら書けます。よく使うコマンドの控えとしても使えます。",
+				hint: "右上の拡大ボタンでの最大表示や、Note / Command の切替を試せます",
 				tabs: {
 					note: "Note",
 					command: "Command",
@@ -203,11 +236,17 @@ export const jaContent: LPContent = {
 				],
 				commandLabel: "COMMAND / CODE",
 				commandText: "bunx @biomejs/biome check --write .",
+				scopeTabs: {
+					page: "ページ",
+					domain: "ドメイン",
+					inbox: "インボックス",
+				},
 			},
 			diaryAndLinks: {
-				title: "タイムスタンプ付き日記追記とサイト別リンク",
+				title: "時刻付きの日記追記と関連リンク管理",
 				description:
-					"作業の合間の気づきを新規追加モーダルから当日の日記（Today's Diary）へ即座に追記。ヘッダーには関連URLやカラーラベルも紐づけておけます。",
+					"ブラウザ作業の合間に思いついたことを、現在時刻付きで今日の日記へそのまま追記できます。そのサイトに関連するURLやラベルもあわせて整理できます。",
+				hint: "上のタブで Quick Diary と Links & Label の表示切替を試せます",
 				tabs: {
 					diary: "Quick Diary",
 					links: "Links & Label",
@@ -218,6 +257,7 @@ export const jaContent: LPContent = {
 					diaryDraft:
 						"LPのカラーテーマを実際のUIと同じライトテーマに統一する方針に決定。",
 					timestampExample: "[14:40]",
+					scopeLabel: "ページメモ",
 				},
 				linksPanel: {
 					siteTitle: "開発ドキュメント",
@@ -232,19 +272,22 @@ export const jaContent: LPContent = {
 					labelValue: "PROD",
 					colorHeading: "Color",
 					saveLabel: "保存",
+					cancelLabel: "キャンセル",
+					envBadge: "ENV",
 				},
 			},
 		},
 	},
 	featuresBasecamp: {
-		eyebrow: "WEB APP / BASECAMP",
-		title: "集まった記録を俯瞰し、自分の言葉にまとめる",
+		eyebrow: "SITECUE BASECAMP",
+		title: "集まったメモを整理し、記事や日記を執筆する",
 		subtitle:
-			"拡張機能で書き溜めたメモはすべてBasecampに同期。検索・振り返り・文章執筆まで一貫して行えます。",
+			"Chrome拡張機能で保存したメモは sitecue Basecamp に集まり、検索や1日の振り返り、文章の執筆にそのまま使えます。",
 		studio: {
-			title: "Studio：過去のメモを横に並べながら執筆する",
+			title: "Studio：メモを並べて書ける執筆エディタ",
 			description:
-				"Markdown対応のクリーンな執筆エディタ。右パネルで各サイトから集めたメモ（資料）や見出し構造（アウトライン）を参照でき、ドラフトに対するセルフレビューメモ（レビュー）も残せます。",
+				"各サイトで残したメモや見出し構成を画面の横に並べながら、記事や発信用の文章を執筆できます。Ideaのメモを記事の種にしたり、Alertを注意点として確認したりしながら文章を組み立てられ、セルフレビューメモの記録やAIによる推敲補助も使えます。",
+			hint: "右パネルの「アウトライン / レビュー / 資料」のタブ切替を試せます",
 			saveLabel: "保存済",
 			draftTitle: "ブラウジングと執筆を直結させる設計思想",
 			draftHeading: "# なぜページにメモを残すのか？",
@@ -296,22 +339,37 @@ export const jaContent: LPContent = {
 					text: "Inboxが「未整理箱」ではなくグローバルメモである点を明記する。",
 				},
 			],
+			backLabel: "戻る",
+			searchMaterialsPlaceholder: "過去のノート・資料を検索...",
+			filterHeadingsPlaceholder: "見出しを絞り込み...",
+			addNotesLabel: "ノートを追加",
+			aiReviewLabel: "AIレビュー",
+			reviewCountLabel: "レビューノート (2)",
+			weaveLabel: "AIで作り直す",
 		},
 		diary: {
-			title: "Diary Studio：その日のメモを眺めながら1日を振り返る",
+			title: "Diary：1日のメモと活動を振り返る",
 			description:
-				"右サイドに「その日に各サイトで作成したノート・ドラフト」が時系列で自動表示。今日の主な出来事とタイムスタンプ付き本文で、無理なく日記を続けられます。",
+				"その日に各サイトで残したメモや追記した日記を一覧で見返しながら、1日の振り返り日記をまとめられます。",
 			dateLabel: "2026-12-12",
-			highlightsTitle: "今日の主な出来事 (3/10)",
+			highlightsTitle: "今日の主な出来事 (2/10)",
 			highlights: [
-				"LPのライトテーマ方針を確定",
 				"拡張機能のサイドパネル動線を整理",
 				"Studioでリリース記事の構成を作成",
 			],
-			entryTimestamp: "[14:40]",
-			entryLines: [
-				"拡張機能とBasecampが「小さなメモを生かして育てる」という一本の線でつながってスッキリ。",
-				"右側にその日のメモが自動で並ぶので、思い出す負担なく振り返りが書ける。",
+			entries: [
+				{
+					timestamp: "[09:30]",
+					text: "朝からAIと仕様の壁打ち。決まった方針はチャットに流さず、その場でサイドパネルにメモしておいた。",
+				},
+				{
+					timestamp: "[14:40]",
+					text: "SupabaseのRLSまわりの確認を完了。警告メモをそのページに残してあったおかげで、前回の続きからすぐ再開できた。",
+				},
+				{
+					timestamp: "[19:15]",
+					text: "右側に今日のメモが時系列で並んでいるので、思い出す負担なく振り返りが書ける。週末にリリース記事をまとめる材料も揃った。",
+				},
 			],
 			sideTitle: "この日のノート・ドラフト (6)",
 			sideNotes: [
@@ -337,12 +395,16 @@ export const jaContent: LPContent = {
 					meta: "13:50 · インボックス",
 				},
 			],
+			headerTitle: "日記",
+			saveLabel: "保存",
+			addHighlightPlaceholder: "+ 今日の主な出来事を追加...",
+			addLabel: "追加",
 		},
 		management: {
 			notes: {
-				title: "ドメイン別ノート管理・検索・タグ",
+				title: "Webサイト別のメモ一覧と検索",
 				description:
-					"複雑なフォルダ階層を設計する手間は不要。URL・ドメイン・日付ごとに自動でまとまり、キーワード検索やタグでサイトをまたいで素早く引き出せます。",
+					"Chrome拡張機能で保存したメモはWebサイトごとに自動で整理されます。Info・Alert・Ideaの分類やキーワード、タグで過去のメモを検索できます。",
 				tabs: ["ドメイン", "インボックス", "ドラフト", "日記"],
 				domains: [
 					{ name: "github.com", count: "14", active: true },
@@ -359,11 +421,17 @@ export const jaContent: LPContent = {
 						"Issue 番号をコミットメッセージに含めて自動リンクさせる",
 					],
 				},
+				sortMostNotes: "ノート数順",
+				sortName: "名前順",
+				searchPlaceholder: "ノートを検索...",
+				findInNotePlaceholder: "ノート内を検索...",
+				editLabel: "Edit",
+				sourceUrlLabel: "参照元URL",
 			},
 			activity: {
-				title: "ドメイン別の活動 ＆ 活動記録",
+				title: "Webサイト別の活動状況と履歴",
 				description:
-					"よく活動するサイトが上位に並びそのまま開ける「ドメイン別の活動」と、日々の記録を時系列で追える「活動記録」を備えています。",
+					"どのサイトで多くメモを残しているかの活動状況を確認したり、日々の作成履歴を時系列で見返したりできます。",
 				heading: "活動記録",
 				todayLabel: "今日 (6件の活動)",
 				entries: [
@@ -388,13 +456,15 @@ export const jaContent: LPContent = {
 						summary: "静的 i18n ルーティングと hreflang 設定メモ",
 					},
 				],
+				capturedNotesLabel: "作成したノート",
 			},
 		},
 	},
 	pricing: {
 		eyebrow: "PRICING",
-		title: "シンプルで始めやすい料金",
-		subtitle: "まずは無料で使い始め、必要に応じてアップグレードできます。",
+		title: "基本機能はすべて無料で使えます",
+		subtitle:
+			"日々のメモ保存や検索、記事・日記の執筆といった基本機能は無料プランのままお使いいただけます。より多くのメモや長い文章を扱いたい方向けに、保存上限や機能を拡張するProプランも用意しています（ログイン後の設定画面から切り替えられます）。",
 		monthlyLabel: "月払い",
 		yearlyLabel: "年払い",
 		yearlyBadge: "20% OFF",
@@ -402,13 +472,14 @@ export const jaContent: LPContent = {
 			name: "Free",
 			price: "$0",
 			period: "/ 月",
-			description: "日々のブラウジングメモとBasecampの基本機能を無料で。",
+			description:
+				"日々のメモ管理や記事・日記の執筆など、基本機能を無料でお使いいただけます。",
 			features: [
-				"ノート保存（最大500件）",
-				"ドラフト保存（最大50件）",
-				"Chrome拡張機能 / Basecamp連携",
+				"メモ保存（最大500件）・3分類（Info / Alert / Idea）",
+				"ドラフト保存（最大50件）・日記・検索の基本機能",
+				"Chrome拡張機能と sitecue Basecamp の同期",
 			],
-			cta: "無料で使い始める",
+			cta: "無料で始める",
 		},
 		pro: {
 			name: "Pro",
@@ -417,23 +488,23 @@ export const jaContent: LPContent = {
 			period: "/ 月",
 			yearlyNote: "年額 $48 の一括払い",
 			monthlyNote: "毎月払い",
-			description: "制限を気にせず長く使い続けたい方に。",
+			description: "さらに多くのメモや文字数を扱いたい方向けの拡張プランです。",
 			features: [
-				"ノート / ドラフト保存 無制限",
-				"文字数制限の拡張",
-				"AI機能の利用枠拡張",
+				"メモ / ドラフト保存の無制限化",
+				"1件あたりの文字数制限の拡張",
+				"AI推敲・レビュー機能の利用枠拡張",
 			],
-			cta: "Proプランを見る",
+			cta: "ログインして詳細を見る",
 		},
 		finalCta: {
-			title: "小さなメモを、生きたまま残しませんか？",
-			ctaPrimary: "Chrome拡張機能を追加",
-			ctaSecondary: "Basecampを開く",
+			title: "「どこにどう書こう」をなくすノート体験を始めませんか？",
+			ctaPrimary: "拡張機能を見る",
+			ctaSecondary: "sitecue Basecampを開く",
 		},
 	},
 	footer: {
-		privacy: "Privacy Policy",
-		basecamp: "Basecamp",
+		privacy: "プライバシーポリシー",
+		basecamp: "sitecue Basecamp",
 		extension: "Chrome Web Store",
 		copyright: "© 2026 sitecue. All rights reserved.",
 	},

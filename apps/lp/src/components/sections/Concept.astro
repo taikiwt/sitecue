@@ -1,5 +1,7 @@
 ---
 import type { LPContent } from "../../i18n/types";
+import Icon from "../visuals/parts/Icon.astro";
+import NoteBadge from "../visuals/parts/NoteBadge.astro";
 
 interface Props {
 	content: LPContent["concept"];
@@ -13,18 +15,91 @@ const { content } = Astro.props;
 			<p class="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
 				{content.eyebrow}
 			</p>
-			<h2 class="mt-3 text-2xl sm:text-4xl font-bold tracking-tight text-brand">
+			<h2 class="mt-3 text-2xl sm:text-4xl font-bold tracking-tight text-brand text-balance">
 				{content.title}
 			</h2>
 		</div>
 
 		<div class="mt-12 sm:mt-16 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-			{content.items.map((item) => (
-				<div class="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
-					<span class="inline-block text-xs font-bold tracking-wider text-zinc-400">
+			{content.items.map((item, index) => (
+				<div class="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 flex flex-col">
+					<!-- Mini Abstract UI Stage -->
+					<div
+						class="h-24 rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3.5 py-3 flex items-center justify-center overflow-hidden select-none"
+						aria-hidden="true"
+					>
+						{index === 0 && (
+							<div class="w-full max-w-[230px] space-y-2.5">
+								<div class="flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-1 shadow-2xs">
+									<Icon name="globe" class="w-3 h-3 text-zinc-400 shrink-0" />
+									<span class="h-1.5 w-24 rounded-full bg-zinc-200" />
+									<span class="ml-auto h-1.5 w-6 rounded-full bg-zinc-100" />
+								</div>
+								<div class="flex items-center justify-center gap-1.5">
+									<NoteBadge marker="info" />
+									<NoteBadge marker="alert" />
+									<NoteBadge marker="idea" />
+								</div>
+							</div>
+						)}
+
+						{index === 1 && (
+							<div class="w-full max-w-[230px] h-full rounded-lg border border-zinc-200 bg-white overflow-hidden grid grid-cols-12 shadow-2xs">
+								<div class="col-span-5 bg-zinc-50 border-r border-zinc-200 p-2 space-y-1.5 flex flex-col justify-center">
+									<span class="h-2 w-4/5 rounded bg-zinc-200" />
+									<span class="h-1.5 w-full rounded bg-zinc-200/70" />
+									<span class="h-1.5 w-3/4 rounded bg-zinc-200/70" />
+								</div>
+								<div class="col-span-7 p-2 space-y-1.5 flex flex-col justify-center">
+									<div class="flex items-center gap-1.5">
+										<Icon name="square-check" class="w-3 h-3 text-success shrink-0" />
+										<span class="h-1.5 flex-1 rounded bg-zinc-300" />
+									</div>
+									<div class="flex items-center gap-1.5">
+										<span class="w-2.5 h-2.5 rounded-[3px] border border-zinc-300 shrink-0" />
+										<span class="h-1.5 w-4/5 rounded bg-zinc-200" />
+									</div>
+									<div class="pt-0.5 flex items-center gap-1">
+										<span class="h-1.5 w-8 rounded-full bg-brand" />
+										<span class="h-1.5 w-6 rounded-full bg-zinc-200" />
+									</div>
+								</div>
+							</div>
+						)}
+
+						{index === 2 && (
+							<div class="w-full max-w-[230px] flex items-center justify-center gap-2">
+								<div class="w-[88px] space-y-1.5 shrink-0">
+									<div class="rounded-lg border border-zinc-200 bg-white p-1.5 space-y-1 shadow-2xs">
+										<div class="flex items-center gap-1">
+											<span class="w-1.5 h-1.5 rounded-full bg-info-text shrink-0" />
+											<span class="h-1.5 flex-1 rounded bg-zinc-200" />
+										</div>
+										<span class="block h-1 w-3/4 rounded bg-zinc-100" />
+									</div>
+									<div class="rounded-lg border border-zinc-200 bg-white p-1.5 space-y-1 shadow-2xs">
+										<div class="flex items-center gap-1">
+											<span class="w-1.5 h-1.5 rounded-full bg-idea-text shrink-0" />
+											<span class="h-1.5 flex-1 rounded bg-zinc-200" />
+										</div>
+										<span class="block h-1 w-2/3 rounded bg-zinc-100" />
+									</div>
+								</div>
+								<Icon name="chevron-right" class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+								<div class="flex-1 rounded-lg border border-zinc-200 bg-white p-2 space-y-1.5 shadow-2xs min-w-0">
+									<span class="block h-2 w-4/5 rounded bg-brand/80" />
+									<span class="block h-1.5 w-full rounded bg-zinc-200" />
+									<span class="block h-1.5 w-11/12 rounded bg-zinc-200" />
+									<span class="block h-1.5 w-3/4 rounded bg-zinc-200" />
+								</div>
+							</div>
+						)}
+					</div>
+
+					<span class="mt-5 text-xs font-mono font-bold tracking-wider text-brand-sub">
 						{item.step}
 					</span>
-					<h3 class="mt-3 text-lg sm:text-xl font-bold text-brand">
+					<h3 class="mt-2 text-lg sm:text-xl font-bold text-brand">
 						{item.title}
 					</h3>
 					<p class="mt-3 text-sm sm:text-base text-zinc-600 leading-relaxed">

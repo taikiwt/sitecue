@@ -10,16 +10,20 @@ interface Props {
 	lang?: Locale;
 	canonicalPath?: string;
 	hasAlternates?: boolean;
+	enPath?: string;
+	jaPath?: string;
 	ogLocale?: "en_US" | "ja_JP";
 	showSectionNav?: boolean;
 }
 
 const {
-	title = "sitecue — Notes that never get buried, from browsing to writing",
-	description = "A Chrome side panel extension and Basecamp web app that keep your notes anchored to the pages you visit.",
+	title = "sitecue — Stop wondering where and how to take notes",
+	description = "sitecue is a note service that links your notes to websites (URLs) and organizes them into Info, Alert, and Idea.",
 	lang = "en",
 	canonicalPath = Astro.url.pathname,
 	hasAlternates = false,
+	enPath = "/",
+	jaPath = "/ja/",
 	ogLocale = lang === "ja" ? "ja_JP" : "en_US",
 	showSectionNav = false,
 } = Astro.props;
@@ -41,9 +45,9 @@ const canonicalUrl = `${siteOrigin}${normalizedPath}`;
 		<link rel="canonical" href={canonicalUrl} />
 		{hasAlternates && (
 			<>
-				<link rel="alternate" hreflang="en" href={`${siteOrigin}/`} />
-				<link rel="alternate" hreflang="ja" href={`${siteOrigin}/ja/`} />
-				<link rel="alternate" hreflang="x-default" href={`${siteOrigin}/`} />
+				<link rel="alternate" hreflang="en" href={`${siteOrigin}${enPath}`} />
+				<link rel="alternate" hreflang="ja" href={`${siteOrigin}${jaPath}`} />
+				<link rel="alternate" hreflang="x-default" href={`${siteOrigin}${enPath}`} />
 			</>
 		)}
 		<meta property="og:title" content={title} />
@@ -55,7 +59,12 @@ const canonicalUrl = `${siteOrigin}${normalizedPath}`;
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 	</head>
 	<body class="bg-white text-zinc-900 font-sans antialiased">
-		<Header lang={lang} showSectionNav={showSectionNav} />
+		<Header
+			lang={lang}
+			showSectionNav={showSectionNav}
+			enHref={enPath}
+			jaHref={jaPath}
+		/>
 		<slot />
 		<Footer lang={lang} />
 	</body>

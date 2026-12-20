@@ -2,17 +2,27 @@
 import { enContent } from "../i18n/en";
 import { jaContent } from "../i18n/ja";
 import type { Locale } from "../i18n/types";
+import Icon from "./visuals/parts/Icon.astro";
 
 interface Props {
 	lang?: Locale;
 	showSectionNav?: boolean;
+	enHref?: string;
+	jaHref?: string;
 }
 
-const { lang = "en", showSectionNav = false } = Astro.props;
+const {
+	lang = "en",
+	showSectionNav = false,
+	enHref = "/",
+	jaHref = "/ja/",
+} = Astro.props;
 const content = lang === "ja" ? jaContent : enContent;
 const homeHref = lang === "ja" ? "/ja/" : "/";
 const extensionUrl =
-	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
+	lang === "ja"
+		? "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak?hl=ja"
+		: "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
 ---
 <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-zinc-100">
 	<div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -35,7 +45,7 @@ const extensionUrl =
 				aria-label="Language switcher"
 			>
 				<a
-					href="/"
+					href={enHref}
 					class:list={[
 						"px-2.5 py-1 rounded-full transition-colors",
 						lang === "en" ? "bg-brand text-white" : "text-zinc-500 hover:text-brand",
@@ -45,7 +55,7 @@ const extensionUrl =
 					EN
 				</a>
 				<a
-					href="/ja/"
+					href={jaHref}
 					class:list={[
 						"px-2.5 py-1 rounded-full transition-colors",
 						lang === "ja" ? "bg-brand text-white" : "text-zinc-500 hover:text-brand",
@@ -58,6 +68,13 @@ const extensionUrl =
 
 			<a
 				href="https://app.sitecue.app"
+				class="sm:hidden text-xs font-semibold bg-brand text-white px-3.5 py-2 rounded-full hover:opacity-90 transition-opacity whitespace-nowrap"
+			>
+				{content.nav.login}
+			</a>
+
+			<a
+				href="https://app.sitecue.app"
 				class="hidden sm:inline-block text-sm font-medium text-zinc-600 hover:text-brand transition-colors"
 			>
 				{content.nav.login}
@@ -65,9 +82,12 @@ const extensionUrl =
 
 			<a
 				href={extensionUrl}
-				class="text-xs sm:text-sm font-semibold bg-brand text-white px-3.5 sm:px-4 py-2 rounded-full hover:opacity-90 transition-opacity whitespace-nowrap"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold bg-brand text-white px-4 py-2 rounded-full hover:opacity-90 transition-opacity whitespace-nowrap"
 			>
-				{content.nav.getExtension}
+				<span>{content.nav.getExtension}</span>
+				<Icon name="external-link" class="w-3.5 h-3.5 shrink-0" />
 			</a>
 		</div>
 	</div>

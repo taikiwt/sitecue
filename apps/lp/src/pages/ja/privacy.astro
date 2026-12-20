@@ -1,0 +1,150 @@
+---
+import Layout from "../../layouts/Layout.astro";
+---
+
+<Layout
+	title="プライバシーポリシー — sitecue"
+	description="sitecue Chrome拡張機能および Webサイト版「sitecue Basecamp」のプライバシーポリシーです。"
+	lang="ja"
+	canonicalPath="/ja/privacy"
+	hasAlternates={true}
+	enPath="/privacy"
+	jaPath="/ja/privacy"
+	ogLocale="ja_JP"
+>
+	<main class="max-w-3xl mx-auto px-6 py-16 md:py-24">
+		<!-- Back Link -->
+		<div class="mb-10">
+			<a
+				href="/ja/"
+				class="text-sm font-medium text-zinc-500 hover:text-brand transition-colors inline-flex items-center gap-1.5"
+			>
+				&larr; トップページへ戻る
+			</a>
+		</div>
+
+		<!-- Header -->
+		<header class="border-b border-zinc-100 pb-8 mb-12">
+			<h1 class="text-3xl md:text-4xl font-bold tracking-tight text-brand leading-tight">
+				sitecue プライバシーポリシー
+			</h1>
+			<p class="mt-4 text-sm font-medium text-zinc-400">
+				最終改定日：2026年12月20日
+			</p>
+			<p class="mt-6 text-zinc-600 leading-relaxed text-base">
+				sitecue（以下「当サービス」）は、ユーザーのプライバシーを尊重し、個人データの保護に努めています。本プライバシーポリシーは、sitecue Chrome拡張機能および Webサイト版「sitecue Basecamp」の両方に適用されます。
+			</p>
+		</header>
+
+		<!-- Content Sections -->
+		<article class="space-y-12 text-zinc-600 leading-relaxed text-base">
+			<!-- Section 1 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					1. 収集する情報
+				</h2>
+				<p class="mb-4">
+					当サービスの提供および維持のため、以下の情報のみを収集します。
+				</p>
+				<ul class="list-disc pl-5 space-y-2">
+					<li>
+						<strong class="font-semibold text-zinc-800">アカウントおよび認証情報：</strong>Google・GitHub などの OAuth プロバイダ経由でログインする際、アカウントの作成と管理のためにメールアドレスおよび認証識別子を収集します。
+					</li>
+					<li>
+						<strong class="font-semibold text-zinc-800">ユーザーが作成したコンテンツ：</strong>Chrome拡張機能または sitecue Basecamp 上で作成したメモ、ドラフト、日記、テンプレートの内容を保管します。
+					</li>
+					<li>
+						<strong class="font-semibold text-zinc-800">メモのメタデータ（URL）：</strong>メモをページやWebサイトに紐づける際、そのメモに対応するURLパターンを保存します。<span class="font-semibold text-zinc-800">ユーザーの一般的な閲覧履歴を収集・追跡することはありません。</span>ユーザーが明示的にメモを作成した、またはサイト設定を保存したURLのみを保存します。
+					</li>
+					<li>
+						<strong class="font-semibold text-zinc-800">ゲストモードおよびローカル下書きデータ（端末内のみ）：</strong>ログインせずにゲストモードで利用する場合のデータや、クイックパネルのローカル下書きは、お使いのブラウザのローカルストレージ（<code class="text-xs bg-zinc-100 px-1.5 py-0.5 rounded text-zinc-800">chrome.storage.local</code>）にのみ保存され、自動でサーバーへ送信されることはありません。
+					</li>
+					<li>
+						<strong class="font-semibold text-zinc-800">決済・サブスクリプション識別子：</strong>sitecue Pro プランをご利用の場合、契約状態の管理のために決済プロバイダ（Polar）の顧客IDやサブスクリプションIDを保存します。クレジットカード番号や銀行口座情報は当サービスでは一切収集・保存しません。
+					</li>
+				</ul>
+			</section>
+
+			<!-- Section 2 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					2. 情報の利用目的
+				</h2>
+				<p class="mb-4">
+					収集した情報は、以下の目的にのみ利用します。
+				</p>
+				<ul class="list-disc pl-5 space-y-2">
+					<li>本人確認およびアカウントの維持・管理のため。</li>
+					<li>URLに紐づくメモ、日記、ドラフトを端末間で安全に同期するため。</li>
+					<li>特定のURLやWebサイトを再訪した際に、保存済みのメモを自動で表示するため。</li>
+					<li>ユーザーが Studio 内で任意に AI レビュー・推敲機能を実行した際、その処理を行うため。</li>
+					<li>サブスクリプションの契約状態を確認し、Pro プランの機能を提供するため。</li>
+				</ul>
+			</section>
+
+			<!-- Section 3 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					3. 決済処理について（Merchant of Record）
+				</h2>
+				<p class="mb-4">
+					当サービスの注文および決済処理は、Merchant of Record である <strong class="font-semibold text-zinc-800">Polar Software, Inc.（polar.sh）</strong> が管理・実施しています。
+				</p>
+				<p class="mb-4">
+					決済手続き、請求書の発行、税務処理はすべて Polar によって処理され、<a href="https://polar.sh/legal/privacy" target="_blank" rel="noopener noreferrer" class="text-brand underline underline-offset-4 hover:opacity-80 transition-opacity">Polar のプライバシーポリシー</a>が適用されます。クレジットカード情報などの決済に関する機密情報を当サービスのサーバーで処理・保存することはありません。
+				</p>
+			</section>
+
+			<!-- Section 4 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					4. 第三者サービスへのデータ提供
+				</h2>
+				<p class="mb-4">
+					ユーザーの個人情報、メモ、閲覧行動を第三者へ販売・貸与・譲渡することはありません。当サービスの運営に必要不可欠な以下の外部サービスに限り、必要な範囲でデータを取り扱います。
+				</p>
+				<ul class="list-disc pl-5 space-y-2">
+					<li><strong class="font-semibold text-zinc-800">Supabase：</strong>ユーザー認証、データベースの安全な保管、およびデータ同期のため。</li>
+					<li><strong class="font-semibold text-zinc-800">Polar：</strong>Merchant of Record としての決済処理およびサブスクリプション管理のため。</li>
+					<li><strong class="font-semibold text-zinc-800">Cloudflare：</strong>エッジルーティング、静的アセット配信、およびアプリケーションのホスティングのため。</li>
+					<li><strong class="font-semibold text-zinc-800">Google（Gemini API）：</strong>ユーザーが Studio で任意に AI レビューや推敲機能を実行した場合に限り、対象のメモや下書きテキストを処理のために Google Gemini API へ送信します。これらの機能を実行しない限り、データが送信されることはありません。</li>
+				</ul>
+			</section>
+
+			<!-- Section 5 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					5. データセキュリティ
+				</h2>
+				<p>
+					ユーザーのデータは業界標準のセキュリティ対策によって保護されています。データベースへのアクセスは PostgreSQL の Row Level Security（RLS）ポリシーによって厳密に制御されており、認証されたユーザー本人のみが自身のデータを閲覧・編集できる仕組みです。
+				</p>
+			</section>
+
+			<!-- Section 6 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					6. データの保持と削除
+				</h2>
+				<p>
+					当サービスの利用停止および拡張機能のアンインストールはいつでも行えます。アカウントおよび保存済みのすべてのメモ・ドラフトの完全な削除を希望される場合は、下記の連絡先までご連絡ください。確認後、速やかにデータベースから削除します。
+				</p>
+			</section>
+
+			<!-- Section 7 -->
+			<section>
+				<h2 class="text-xl md:text-2xl font-bold text-brand mb-4">
+					7. お問い合わせ
+				</h2>
+				<p class="mb-4">
+					本プライバシーポリシーに関するご質問や、データ削除のご依頼は以下までご連絡ください。
+				</p>
+				<ul class="space-y-1 text-sm bg-zinc-50 border border-zinc-100 p-4 rounded-lg">
+					<li><span class="text-zinc-400">サービス名：</span><span class="font-medium text-zinc-800">sitecue</span></li>
+					<li><span class="text-zinc-400">開発者：</span><span class="font-medium text-zinc-800">taikiwt</span></li>
+					<li><span class="text-zinc-400">連絡先：</span><a href="mailto:support@sitecue.app" class="font-medium text-brand underline underline-offset-4">support@sitecue.app</a></li>
+				</ul>
+			</section>
+		</article>
+	</main>
+</Layout>

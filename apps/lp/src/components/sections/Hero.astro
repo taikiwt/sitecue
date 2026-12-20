@@ -1,33 +1,45 @@
 ---
-import type { LPContent } from "../../i18n/types";
+import type { Locale, LPContent } from "../../i18n/types";
 import HeroVisual from "../visuals/HeroVisual.astro";
+import Icon from "../visuals/parts/Icon.astro";
 
 interface Props {
 	content: LPContent["hero"];
+	lang: Locale;
 }
 
-const { content } = Astro.props;
+const { content, lang } = Astro.props;
 const extensionUrl =
-	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
+	lang === "ja"
+		? "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak?hl=ja"
+		: "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
 ---
-<section class="bg-white pt-16 pb-20 sm:pt-24 sm:pb-28">
+<section class="bg-white pt-14 pb-20 sm:pt-20 sm:pb-28">
 	<div class="max-w-6xl mx-auto px-4 sm:px-6">
-		<div class="max-w-3xl mx-auto text-center">
-			<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-brand leading-tight">
-				{content.title}
+		<div class="max-w-4xl mx-auto text-center">
+			<h1 class="tracking-tight text-balance">
+				<span class="block text-3xl sm:text-5xl font-bold text-brand leading-tight">
+					{content.title}
+				</span>
+				<span class="block mt-2 sm:mt-3 text-lg sm:text-2xl font-semibold text-zinc-700 leading-snug">
+					{content.titleSub}
+				</span>
 			</h1>
-			<p class="mt-6 text-base sm:text-lg text-zinc-600 leading-relaxed">
+			<p class="mt-5 max-w-3xl mx-auto text-base sm:text-lg text-zinc-600 leading-relaxed">
 				{content.description}
 			</p>
-			<div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+			<div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
 				<a
 					href={extensionUrl}
-					class="w-full sm:w-auto inline-flex items-center justify-center rounded-full bg-brand text-white px-7 py-3.5 text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-brand text-white px-7 py-3.5 text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity"
 				>
-					{content.ctaPrimary}
+					<span>{content.ctaPrimary}</span>
+					<Icon name="external-link" class="w-4 h-4 shrink-0" />
 				</a>
 				<a
-					href="https://app.sitecue.app"
+					href="#concept"
 					class="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-zinc-300 bg-white text-brand px-7 py-3.5 text-sm sm:text-base font-semibold hover:bg-zinc-50 transition-colors"
 				>
 					{content.ctaSecondary}
@@ -35,7 +47,7 @@ const extensionUrl =
 			</div>
 		</div>
 
-		<div class="mt-12 sm:mt-16">
+		<div class="mt-11 sm:mt-14 md:pb-10">
 			<HeroVisual visual={content.visual} />
 		</div>
 	</div>

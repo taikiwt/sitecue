@@ -1,5 +1,9 @@
 ---
-import type { LPContent, NoteMarker } from "../../i18n/types";
+import type { LPContent } from "../../i18n/types";
+import BasecampRail from "./parts/BasecampRail.astro";
+import ExtHeader from "./parts/ExtHeader.astro";
+import Icon from "./parts/Icon.astro";
+import NoteBadge from "./parts/NoteBadge.astro";
 
 interface Props {
 	visual: LPContent["hero"]["visual"];
@@ -7,89 +11,195 @@ interface Props {
 
 const { visual } = Astro.props;
 
-const markerClasses: Record<NoteMarker, string> = {
-	info: "bg-info-bg text-info-text border-info-border",
-	alert: "bg-alert-bg text-alert-text border-alert-border",
-	idea: "bg-idea-bg text-idea-text border-idea-border",
-};
+// 2重リングSVG計算（実アプリ DashboardContainer.tsx 準拠: 外=Info, 内=Idea）
+const r1 = 56;
+const c1 = 2 * Math.PI * r1;
+const offset1 = c1 * 0.14; // 約86%
+const r2 = 42;
+const c2 = 2 * Math.PI * r2;
+const offset2 = c2 * 0.32; // 約68%
 ---
 <div class="relative max-w-5xl mx-auto">
 	<!-- Basecamp Dashboard Frame -->
 	<div class="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
-		<div class="flex min-h-[340px] sm:min-h-[420px]">
-			<!-- Brand Slim Rail -->
-			<div class="hidden sm:flex w-12 bg-brand flex-col items-center py-4 gap-3 shrink-0">
-				<span class="w-7 h-7 rounded-full bg-white text-brand text-xs font-bold flex items-center justify-center">
-					H
-				</span>
-				<span class="w-7 h-7 rounded-full bg-white/15 text-white/80 text-[10px] font-semibold flex items-center justify-center">
-					N
-				</span>
-				<span class="w-7 h-7 rounded-full bg-white/15 text-white/80 text-[10px] font-semibold flex items-center justify-center">
-					S
-				</span>
-			</div>
+		<div class="flex min-h-[420px] sm:min-h-[520px]">
+			<BasecampRail active="home" visibility="sm" />
 
 			<!-- Main Canvas -->
-			<div class="flex-1 bg-zinc-50/70 p-4 sm:p-6 text-left">
-				<div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
-					<!-- Weekly Progress Ring Card -->
-					<div class="sm:col-span-5 rounded-xl border border-zinc-200 bg-white p-4 flex items-center gap-4">
-						<div class="w-16 h-16 rounded-full border-4 border-brand/15 border-t-brand border-r-brand flex items-center justify-center shrink-0">
-							<span class="text-lg font-bold text-brand">{visual.weeklyCount}</span>
+			<div class="flex-1 bg-white p-4 sm:p-7 text-left min-w-0 flex flex-col justify-between">
+				<!-- Top Row: Today's Activity + Weekly Progress -->
+				<div class="grid grid-cols-1 sm:grid-cols-12 gap-4 sm:gap-5">
+					<!-- Today's Activity Card -->
+					<div class="sm:col-span-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 flex flex-col items-center justify-between gap-3">
+						<div class="flex items-center justify-between w-full">
+							<span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+								{visual.todayTitle}
+							</span>
+							<Icon name="calendar" class="w-3.5 h-3.5 text-zinc-400" />
 						</div>
-						<div class="min-w-0">
-							<p class="text-xs font-semibold text-brand">{visual.weeklyTitle}</p>
-							<div class="mt-2 space-y-1 text-[11px] text-zinc-500">
-								<p class="flex items-center gap-1.5">
-									<span class="w-1.5 h-1.5 rounded-full bg-info-text" />
-									<span>{visual.notesStatLabel}</span>
-								</p>
-								<p class="flex items-center gap-1.5">
-									<span class="w-1.5 h-1.5 rounded-full bg-idea-text" />
-									<span>{visual.draftsStatLabel}</span>
-								</p>
+
+						<!-- Calendar Flip Card -->
+						<div class="w-20 rounded-xl bg-white border border-zinc-200 shadow-xs overflow-hidden text-center select-none">
+							<div class="bg-brand text-white text-[8px] font-mono font-bold py-0.5 tracking-wider">
+								{visual.todayMonthYear}
 							</div>
+							<div class="py-2 text-3xl font-black font-mono tracking-tighter text-brand leading-none">
+								{visual.todayDay}
+							</div>
+							<div class="pb-1.5 text-[8px] font-mono font-bold text-zinc-400 tracking-wider">
+								{visual.todayWeekday}
+							</div>
+						</div>
+
+						<div class="text-center space-y-1">
+							<p class="text-[10px] font-mono text-zinc-400 underline decoration-dotted underline-offset-4">
+								{visual.appendDiaryLabel}
+							</p>
+							<p class="flex items-baseline justify-center gap-1">
+								<span class="text-xl font-black font-mono text-brand leading-none">
+									{visual.todayCount}
+								</span>
+								<span class="text-[10px] text-zinc-400 font-medium">
+									{visual.todayCountLabel}
+								</span>
+							</p>
 						</div>
 					</div>
 
-					<!-- Domain Activity Summary -->
-					<div class="sm:col-span-7 rounded-xl border border-zinc-200 bg-white p-4">
-						<p class="text-xs font-bold text-brand mb-3">{visual.domainSectionTitle}</p>
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-							{visual.domains.map((d) => (
-								<div class="rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
+					<!-- Weekly Progress Card -->
+					<div class="sm:col-span-8 rounded-xl border border-zinc-200 bg-white p-4 flex flex-col justify-between gap-4 min-w-0">
+						<div class="flex flex-col sm:flex-row items-center gap-4">
+							<!-- Dual Concentric Ring SVG -->
+							<div class="relative w-24 h-24 flex items-center justify-center shrink-0">
+								<svg
+									class="w-full h-full -rotate-90"
+									viewBox="0 0 140 140"
+									aria-hidden="true"
+								>
+									<circle
+										cx="70"
+										cy="70"
+										r={r1}
+										class="stroke-zinc-100"
+										stroke-width="7"
+										fill="transparent"
+									/>
+									<circle
+										cx="70"
+										cy="70"
+										r={r1}
+										class="stroke-info-text"
+										stroke-width="7"
+										fill="transparent"
+										stroke-dasharray={c1}
+										stroke-dashoffset={offset1}
+										stroke-linecap="round"
+									/>
+									<circle
+										cx="70"
+										cy="70"
+										r={r2}
+										class="stroke-zinc-100"
+										stroke-width="7"
+										fill="transparent"
+									/>
+									<circle
+										cx="70"
+										cy="70"
+										r={r2}
+										class="stroke-idea-text"
+										stroke-width="7"
+										fill="transparent"
+										stroke-dasharray={c2}
+										stroke-dashoffset={offset2}
+										stroke-linecap="round"
+									/>
+								</svg>
+								<div class="absolute inset-0 flex flex-col items-center justify-center">
+									<span class="text-lg font-bold text-brand leading-none">
+										{visual.weeklyCount}
+									</span>
+									<span class="text-[8px] font-mono uppercase tracking-wider text-zinc-400 mt-0.5">
+										{visual.activitiesLabel}
+									</span>
+								</div>
+							</div>
+
+							<div class="flex-1 w-full min-w-0 space-y-2.5">
+								<p class="text-sm font-bold text-brand">{visual.weeklyTitle}</p>
+								<div class="space-y-1.5 text-xs">
 									<div class="flex items-center justify-between gap-2">
-										<span class="text-xs font-bold text-brand truncate">{d.domain}</span>
-										<span class="text-[10px] text-zinc-400 shrink-0">{d.count}</span>
+										<span class="flex items-center gap-1.5 text-brand font-medium">
+											<span class="w-2 h-2 rounded-full bg-info-text shrink-0" />
+											<Icon name="file-text" class="w-3 h-3 text-zinc-400" />
+											<span>{visual.notesStatLabel}</span>
+										</span>
+										<span class="font-mono font-bold text-zinc-600">
+											{visual.notesCountNum}
+										</span>
 									</div>
-									<ul class="mt-2 space-y-1.5">
-										{d.items.map((item) => (
-											<li class="text-[11px] text-zinc-600 truncate">• {item}</li>
-										))}
-									</ul>
+									<div class="flex items-center justify-between gap-2">
+										<span class="flex items-center gap-1.5 text-brand font-medium">
+											<span class="w-2 h-2 rounded-full bg-idea-text shrink-0" />
+											<Icon name="edit-3" class="w-3 h-3 text-zinc-400" />
+											<span>{visual.draftsStatLabel}</span>
+										</span>
+										<span class="font-mono font-bold text-zinc-600">
+											{visual.draftsCountNum}
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<!-- Recent Items -->
+						<div class="pt-3 border-t border-zinc-100 space-y-1.5">
+							<p class="text-[9px] font-mono uppercase tracking-wider text-zinc-400">
+								{visual.recentItemsLabel}
+							</p>
+							{visual.domains[0]?.items.map((item) => (
+								<div class="flex items-center gap-1.5 text-[11px] text-zinc-600 min-w-0">
+									<Icon name="file-text" class="w-3 h-3 text-zinc-400 shrink-0" />
+									<span class="truncate">{item}</span>
 								</div>
 							))}
 						</div>
 					</div>
 				</div>
 
-				<!-- Lower Abstract Cards for visual depth -->
-				<div class="mt-4 hidden sm:grid grid-cols-3 gap-3 opacity-80">
-					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
-						<div class="h-2.5 w-24 rounded bg-zinc-200" />
-						<div class="h-2 w-full rounded bg-zinc-100" />
-						<div class="h-2 w-4/5 rounded bg-zinc-100" />
+				<!-- Lower Row: Domain Activity -->
+				<div class="mt-5">
+					<div class="flex items-center gap-1.5 mb-3">
+						<Icon name="layers" class="w-4 h-4 text-zinc-400" />
+						<p class="text-sm font-bold text-brand">{visual.domainSectionTitle}</p>
 					</div>
-					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
-						<div class="h-2.5 w-28 rounded bg-zinc-200" />
-						<div class="h-2 w-full rounded bg-zinc-100" />
-						<div class="h-2 w-3/4 rounded bg-zinc-100" />
-					</div>
-					<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
-						<div class="h-2.5 w-20 rounded bg-zinc-200" />
-						<div class="h-2 w-full rounded bg-zinc-100" />
-						<div class="h-2 w-2/3 rounded bg-zinc-100" />
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+						{visual.domains.map((d) => (
+							<div class="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2.5 min-w-0">
+								<div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-100">
+									<div class="flex items-center gap-1.5 min-w-0">
+										<Icon name="globe" class="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+										<span class="text-xs font-bold text-brand truncate">
+											{d.domain}
+										</span>
+										<span class="text-[10px] font-mono text-zinc-400 shrink-0">
+											{d.count}
+										</span>
+									</div>
+									<span class="rounded-full border border-zinc-200 px-2.5 py-0.5 text-[10px] font-medium text-brand shrink-0">
+										{visual.openLabel}
+									</span>
+								</div>
+								<ul class="space-y-1.5 pl-2 border-l border-zinc-100">
+									{d.items.map((item) => (
+										<li class="flex items-center gap-1.5 text-[11px] text-zinc-600 min-w-0">
+											<Icon name="file-text" class="w-3 h-3 text-zinc-400 shrink-0" />
+											<span class="truncate">{item}</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						))}
 					</div>
 				</div>
 			</div>
@@ -97,41 +207,90 @@ const markerClasses: Record<NoteMarker, string> = {
 	</div>
 
 	<!-- Overlapping Chrome Side Panel -->
-	<div class="mt-4 md:mt-0 md:absolute md:-bottom-8 md:right-6 md:w-[320px] rounded-2xl border border-zinc-200 bg-zinc-50 p-3 shadow-lg text-left">
-		<!-- Site Header Card -->
-		<div class="rounded-xl border border-zinc-200 bg-white px-3 py-2">
-			<p class="text-xs font-bold text-brand truncate">{visual.extPageTitle}</p>
-			<p class="text-[10px] text-zinc-400 truncate">{visual.extPageUrl}</p>
-		</div>
+	<div class="mt-4 md:mt-0 md:absolute md:-bottom-8 md:right-6 md:w-[325px] rounded-2xl border border-zinc-200 bg-zinc-50 p-2.5 shadow-lg text-left space-y-2">
+		<ExtHeader title={visual.extPageTitle} url={visual.extPageUrl} />
 
-		<!-- Scope Pill Tabs -->
-		<div class="mt-2.5 grid grid-cols-3 rounded-full bg-white border border-zinc-200 p-0.5 text-[11px] font-medium text-center">
-			<span class="rounded-full bg-brand text-white py-1">Page</span>
-			<span class="text-zinc-500 py-1">Domain</span>
-			<span class="text-zinc-500 py-1">Inbox</span>
-		</div>
-
-		<!-- Center + Button -->
-		<div class="my-2 flex justify-center">
-			<span class="w-6 h-6 rounded-full bg-brand text-white text-sm font-bold flex items-center justify-center">
-				+
+		<!-- Collapsed Quick Panel Bar -->
+		<div class="rounded-2xl border border-zinc-200 bg-white px-2.5 py-1.5 flex items-center gap-2 text-[11px] font-semibold text-zinc-500">
+			<span class="inline-flex items-center gap-1">
+				<Icon name="file-text" class="w-3 h-3" />
+				<span>{visual.extQuickNoteTab}</span>
+				<Icon name="chevron-right" class="w-3 h-3 text-zinc-400" />
+			</span>
+			<span class="inline-flex items-center gap-1">
+				<Icon name="terminal" class="w-3 h-3" />
+				<span>{visual.extQuickCmdTab}</span>
+				<Icon name="chevron-right" class="w-3 h-3 text-zinc-400" />
 			</span>
 		</div>
 
-		<!-- Notes -->
-		<div class="space-y-2">
+		<!-- Scope Pill Tabs + Filter/Max -->
+		<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+			<div class="grid grid-cols-3 rounded-full bg-white border border-zinc-200 p-0.5 text-[11px] font-bold text-center">
+				<span class="rounded-full bg-brand text-white py-1 truncate px-1">
+					{visual.extScopeTabs.page}
+				</span>
+				<span class="text-zinc-500 py-1 truncate px-1">
+					{visual.extScopeTabs.domain}
+				</span>
+				<span class="text-zinc-500 py-1 truncate px-1">
+					{visual.extScopeTabs.inbox}
+				</span>
+			</div>
+			<div class="flex items-center gap-1 shrink-0">
+				<span class="w-6 h-6 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">
+					<Icon name="sliders" class="w-3 h-3" />
+				</span>
+				<span class="w-6 h-6 rounded-full bg-white border border-zinc-200 text-zinc-500 flex items-center justify-center">
+					<Icon name="maximize" class="w-3 h-3" />
+				</span>
+			</div>
+		</div>
+
+		<!-- Action Bar: Center + and Right Copy -->
+		<div class="grid grid-cols-3 items-center py-0.5">
+			<div />
+			<div class="flex justify-center">
+				<span class="w-7 h-7 rounded-full bg-brand text-white shadow-sm flex items-center justify-center">
+					<Icon name="plus" class="w-3.5 h-3.5" />
+				</span>
+			</div>
+			<div class="flex justify-end">
+				<span class="w-6 h-6 rounded-full bg-white border border-zinc-200 text-zinc-400 flex items-center justify-center">
+					<Icon name="copy" class="w-3 h-3" />
+				</span>
+			</div>
+		</div>
+
+		<!-- Notes List Container -->
+		<div class="rounded-2xl border border-zinc-200 bg-white p-2 space-y-2">
 			{visual.extNotes.map((note) => (
-				<div class="rounded-xl border border-zinc-200 bg-white p-2.5">
-					<div class="flex items-center justify-between gap-2">
-						<span class:list={["text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full border", markerClasses[note.marker]]}>
-							{note.marker}
-						</span>
-						{note.pinned && (
-							<span class="text-[10px] text-zinc-400 font-medium">Pinned</span>
-						)}
+				<div class="rounded-xl border border-zinc-200 bg-white overflow-hidden">
+					<div class="flex items-center justify-between px-2 py-1.5 border-b border-zinc-100">
+						<div class="flex items-center gap-1 min-w-0">
+							<Icon name="grip-vertical" class="w-3 h-3 text-zinc-300 shrink-0" />
+							<NoteBadge marker={note.marker} />
+						</div>
+						<div class="flex items-center gap-1.5 text-zinc-400 shrink-0">
+							<Icon name="pencil" class="w-3 h-3" />
+							<Icon name="copy" class="w-3 h-3" />
+							<Icon name="trash" class="w-3 h-3" />
+							<span class="w-px h-3 bg-zinc-200" />
+							<Icon name="star" class="w-3 h-3" />
+							<span
+								class:list={[
+									"w-5 h-5 rounded-full flex items-center justify-center",
+									note.pinned ? "bg-brand/10 text-brand" : "text-zinc-300",
+								]}
+							>
+								<Icon name="pin" class="w-3 h-3" />
+							</span>
+						</div>
 					</div>
-					<p class="mt-1.5 text-xs font-bold text-brand">{note.title}</p>
-					<p class="mt-1 text-[11px] text-zinc-600 leading-snug">{note.body}</p>
+					<div class="px-3 py-2">
+						<p class="text-xs font-bold text-brand">{note.title}</p>
+						<p class="mt-0.5 text-[11px] text-zinc-600 leading-snug">{note.body}</p>
+					</div>
 				</div>
 			))}
 		</div>

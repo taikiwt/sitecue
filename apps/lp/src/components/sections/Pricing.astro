@@ -1,13 +1,17 @@
 ---
-import type { LPContent } from "../../i18n/types";
+import type { Locale, LPContent } from "../../i18n/types";
+import Icon from "../visuals/parts/Icon.astro";
 
 interface Props {
 	content: LPContent["pricing"];
+	lang: Locale;
 }
 
-const { content } = Astro.props;
+const { content, lang } = Astro.props;
 const extensionUrl =
-	"https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
+	lang === "ja"
+		? "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak?hl=ja"
+		: "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak";
 ---
 <section id="pricing" class="bg-zinc-50 py-20 sm:py-28">
 	<div class="max-w-5xl mx-auto px-4 sm:px-6" data-pricing-section>
@@ -15,7 +19,7 @@ const extensionUrl =
 			<p class="text-xs font-semibold tracking-widest text-zinc-500 uppercase">
 				{content.eyebrow}
 			</p>
-			<h2 class="mt-3 text-2xl sm:text-4xl font-bold tracking-tight text-brand">
+			<h2 class="mt-3 text-2xl sm:text-4xl font-bold tracking-tight text-brand text-balance">
 				{content.title}
 			</h2>
 			<p class="mt-4 text-base text-zinc-600">
@@ -115,15 +119,18 @@ const extensionUrl =
 
 		<!-- Final CTA -->
 		<div class="mt-20 sm:mt-24 pt-16 border-t border-zinc-200 text-center">
-			<h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-brand">
+			<h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-brand text-balance">
 				{content.finalCta.title}
 			</h2>
 			<div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
 				<a
 					href={extensionUrl}
-					class="w-full sm:w-auto inline-flex items-center justify-center rounded-full bg-brand text-white px-7 py-3.5 text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-brand text-white px-7 py-3.5 text-sm sm:text-base font-semibold hover:opacity-90 transition-opacity"
 				>
-					{content.finalCta.ctaPrimary}
+					<span>{content.finalCta.ctaPrimary}</span>
+					<Icon name="external-link" class="w-4 h-4 shrink-0" />
 				</a>
 				<a
 					href="https://app.sitecue.app"
