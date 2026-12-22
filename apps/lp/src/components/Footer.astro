@@ -9,7 +9,7 @@ interface Props {
 
 const { lang = "en" } = Astro.props;
 const content = lang === "ja" ? jaContent : enContent;
-const privacyHref = lang === "ja" ? "/ja/privacy" : "/privacy";
+const privacyHref = lang === "ja" ? "/ja/privacy/" : "/privacy/";
 const extensionUrl =
 	lang === "ja"
 		? "https://chromewebstore.google.com/detail/sitecue/flnajjlpgkgaboljmeinffhgohlhemak?hl=ja"

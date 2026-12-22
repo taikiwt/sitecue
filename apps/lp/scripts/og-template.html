@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>sitecue OGP Template (1200x630)</title>
+		<style>
+			:root {
+				--brand: #062032;
+				--brand-sub: #275c82;
+				--white: #ffffff;
+				--zinc-50: #fafafa;
+				--zinc-100: #f4f4f5;
+				--zinc-200: #e4e4e7;
+				--zinc-300: #d4d4d8;
+				--zinc-400: #a1a1aa;
+				--zinc-500: #71717a;
+				--zinc-600: #52525b;
+				--info-bg: #eff8ff;
+				--info-text: #38a8f8;
+				--alert-bg: #fff1f2;
+				--alert-text: #fb7176;
+				--idea-bg: #fff7ed;
+				--idea-text: #ff8104;
+				--font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+					Roboto, "Helvetica Neue", Arial, sans-serif;
+				--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+					"Liberation Mono", monospace;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				background: var(--white);
+				font-family: var(--font-sans);
+				-webkit-font-smoothing: antialiased;
+			}
+
+			body.guide-mode {
+				min-height: 100vh;
+				background: #18181b;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 16px;
+				padding: 24px;
+			}
+
+			.guide-controls {
+				display: none;
+				align-items: center;
+				gap: 12px;
+				color: var(--zinc-200);
+				font-size: 13px;
+			}
+
+			body.guide-mode .guide-controls {
+				display: flex;
+			}
+
+			.guide-btn {
+				appearance: none;
+				border: 1px solid var(--zinc-600);
+				background: var(--brand);
+				color: var(--white);
+				border-radius: 9999px;
+				padding: 6px 14px;
+				font-size: 12px;
+				font-weight: 600;
+				cursor: pointer;
+			}
+
+			#og-canvas {
+				position: relative;
+				width: 1200px;
+				height: 630px;
+				overflow: hidden;
+				background: var(--white);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			/* Subtle brand anchor line at the bottom edge */
+			#og-canvas::after {
+				content: "";
+				position: absolute;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				height: 8px;
+				background: var(--brand);
+				z-index: 5;
+			}
+
+			/* Left Panel: sitecue Basecamp UI (x = 16..270, fully inside canvas & outside 285..915 crop) */
+			.panel-basecamp {
+				position: absolute;
+				left: 16px;
+				top: 72px;
+				width: 254px;
+				height: 486px;
+				border-radius: 20px;
+				border: 1.5px solid var(--zinc-200);
+				background: var(--white);
+				box-shadow: 0 10px 28px -14px rgba(6, 32, 50, 0.14);
+				display: flex;
+				overflow: hidden;
+				pointer-events: none;
+			}
+
+			.bc-rail {
+				width: 48px;
+				padding: 14px 6px 14px 10px;
+				background: var(--white);
+				display: flex;
+				justify-content: center;
+				flex-shrink: 0;
+			}
+
+			.bc-rail-pill {
+				width: 32px;
+				height: 100%;
+				border-radius: 9999px;
+				background: var(--brand);
+				padding: 7px 4px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: space-between;
+			}
+
+			.bc-rail-circle {
+				width: 24px;
+				height: 24px;
+				border-radius: 9999px;
+				background: var(--zinc-50);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				color: var(--brand);
+			}
+
+			.bc-rail-group {
+				width: 24px;
+				border-radius: 9999px;
+				background: var(--zinc-50);
+				padding: 6px 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 8px;
+				color: var(--zinc-500);
+			}
+
+			.bc-rail-user {
+				font-size: 7.5px;
+				font-weight: 700;
+				color: var(--brand);
+			}
+
+			.bc-main {
+				flex: 1;
+				min-width: 0;
+				padding: 14px 12px 14px 4px;
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+			}
+
+			.bc-card {
+				border-radius: 14px;
+				border: 1px solid var(--zinc-200);
+				background: var(--white);
+				padding: 11px;
+			}
+
+			.bc-card-title {
+				margin: 0;
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--brand);
+			}
+
+			.bc-ring-row {
+				margin-top: 9px;
+				display: flex;
+				align-items: center;
+				gap: 10px;
+			}
+
+			.bc-ring-wrap {
+				position: relative;
+				width: 58px;
+				height: 58px;
+				flex-shrink: 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.bc-ring-center {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.bc-ring-num {
+				font-size: 13px;
+				font-weight: 800;
+				line-height: 1;
+				color: var(--brand);
+			}
+
+			.bc-ring-sub {
+				margin-top: 2px;
+				font-family: var(--font-mono);
+				font-size: 6.5px;
+				color: var(--zinc-400);
+				text-transform: uppercase;
+			}
+
+			.bc-stats {
+				flex: 1;
+				min-width: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+
+			.bc-stat-row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				font-size: 10px;
+			}
+
+			.bc-stat-label {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				font-weight: 600;
+				color: var(--brand);
+			}
+
+			.dot {
+				width: 6px;
+				height: 6px;
+				border-radius: 9999px;
+				flex-shrink: 0;
+			}
+
+			.dot.info {
+				background: var(--info-text);
+			}
+
+			.dot.idea {
+				background: var(--idea-text);
+			}
+
+			.bc-stat-val {
+				font-family: var(--font-mono);
+				font-weight: 700;
+				color: var(--zinc-600);
+			}
+
+			.bc-domain-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding-bottom: 8px;
+				border-bottom: 1px solid var(--zinc-100);
+			}
+
+			.bc-domain-name {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--brand);
+			}
+
+			.bc-domain-count {
+				font-family: var(--font-mono);
+				font-size: 9px;
+				color: var(--zinc-400);
+			}
+
+			.bc-note-list {
+				margin-top: 8px;
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+
+			.bc-note-item {
+				border-radius: 10px;
+				background: var(--zinc-50);
+				padding: 8px 9px;
+			}
+
+			.bc-note-text {
+				margin: 5px 0 0;
+				font-size: 10px;
+				line-height: 1.35;
+				color: var(--zinc-600);
+			}
+
+			/* Right Panel: Chrome Extension Side Panel UI (x = 930..1184, fully inside canvas & outside 285..915 crop) */
+			.panel-extension {
+				position: absolute;
+				right: 16px;
+				top: 72px;
+				width: 254px;
+				height: 486px;
+				border-radius: 20px;
+				border: 1.5px solid var(--zinc-200);
+				background: var(--zinc-50);
+				box-shadow: 0 10px 28px -14px rgba(6, 32, 50, 0.14);
+				padding: 12px;
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				pointer-events: none;
+			}
+
+			.ext-header {
+				border-radius: 14px;
+				border: 1px solid var(--zinc-200);
+				background: var(--white);
+				padding: 9px 11px;
+			}
+
+			.ext-title-row {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				color: var(--brand);
+			}
+
+			.ext-title {
+				margin: 0;
+				font-size: 11px;
+				font-weight: 700;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.ext-url {
+				margin: 3px 0 0;
+				font-size: 9px;
+				color: var(--zinc-400);
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.ext-tabs {
+				border-radius: 9999px;
+				border: 1px solid var(--zinc-200);
+				background: var(--white);
+				padding: 3px;
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 2px;
+				text-align: center;
+				font-size: 10px;
+				font-weight: 700;
+			}
+
+			.ext-tab {
+				padding: 4px 0;
+				border-radius: 9999px;
+				color: var(--zinc-500);
+			}
+
+			.ext-tab.active {
+				background: var(--brand);
+				color: var(--white);
+			}
+
+			.ext-plus-row {
+				display: flex;
+				justify-content: center;
+				padding: 1px 0;
+			}
+
+			.ext-plus-btn {
+				width: 24px;
+				height: 24px;
+				border-radius: 9999px;
+				background: var(--brand);
+				color: var(--white);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.ext-notes-box {
+				flex: 1;
+				border-radius: 16px;
+				border: 1px solid var(--zinc-200);
+				background: var(--white);
+				padding: 8px;
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				overflow: hidden;
+			}
+
+			.ext-note-card {
+				border-radius: 12px;
+				border: 1px solid var(--zinc-200);
+				background: var(--white);
+				overflow: hidden;
+			}
+
+			.ext-note-head {
+				padding: 6px 9px;
+				border-bottom: 1px solid var(--zinc-100);
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
+
+			.ext-note-body {
+				padding: 8px 10px;
+			}
+
+			.ext-note-title {
+				margin: 0;
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--brand);
+			}
+
+			.ext-note-desc {
+				margin: 3px 0 0;
+				font-size: 10px;
+				line-height: 1.35;
+				color: var(--zinc-600);
+			}
+
+			/* Mini borderless badges inside side panels (exact NoteBadge.astro style) */
+			.mini-badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				border-radius: 9999px;
+				padding: 2px 7px;
+				font-size: 9px;
+				font-weight: 700;
+				letter-spacing: 0.04em;
+				text-transform: uppercase;
+			}
+
+			.mini-badge svg {
+				width: 10px;
+				height: 10px;
+				flex-shrink: 0;
+			}
+
+			.mini-badge.info {
+				background: var(--info-bg);
+				color: var(--info-text);
+			}
+
+			.mini-badge.alert {
+				background: var(--alert-bg);
+				color: var(--alert-text);
+			}
+
+			.mini-badge.idea {
+				background: var(--idea-bg);
+				color: var(--idea-text);
+			}
+
+			/* Enlarged Center Safe-Zone Content (comfortably inside center 630x630: x = 320..880) */
+			.center-stack {
+				position: relative;
+				z-index: 2;
+				width: 560px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 44px;
+				padding-bottom: 8px;
+			}
+
+			.brand-lockup {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 22px;
+			}
+
+			.brand-logo {
+				width: 104px;
+				height: 104px;
+				display: block;
+				flex-shrink: 0;
+			}
+
+			.brand-name {
+				margin: 0;
+				font-size: 92px;
+				font-weight: 800;
+				line-height: 1;
+				letter-spacing: -0.04em;
+				color: var(--brand);
+			}
+
+			.url-bar {
+				width: 100%;
+				max-width: 480px;
+				height: 64px;
+				border-radius: 9999px;
+				border: 1.5px solid var(--zinc-200);
+				background: var(--zinc-50);
+				padding: 0 28px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 12px;
+			}
+
+			.url-icon {
+				width: 22px;
+				height: 22px;
+				color: var(--zinc-400);
+				flex-shrink: 0;
+			}
+
+			.url-text {
+				font-family: var(--font-mono);
+				font-size: 24px;
+				font-weight: 600;
+				letter-spacing: -0.01em;
+				color: var(--brand);
+			}
+
+			/* Flat borderless hero badges matching NoteBadge.astro */
+			.badges-row {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 18px;
+			}
+
+			.badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 9px;
+				border-radius: 9999px;
+				padding: 12px 24px;
+				font-size: 16px;
+				font-weight: 700;
+				letter-spacing: 0.06em;
+				text-transform: uppercase;
+				border: none;
+			}
+
+			.badge svg {
+				width: 18px;
+				height: 18px;
+				flex-shrink: 0;
+			}
+
+			.badge.info {
+				background: var(--info-bg);
+				color: var(--info-text);
+			}
+
+			.badge.alert {
+				background: var(--alert-bg);
+				color: var(--alert-text);
+			}
+
+			.badge.idea {
+				background: var(--idea-bg);
+				color: var(--idea-text);
+			}
+
+			/* Optional Safe Zone Guide (shown only when ?guide=1 and toggled on) */
+			.safe-zone-guide {
+				display: none;
+				position: absolute;
+				left: 285px;
+				top: 0;
+				width: 630px;
+				height: 630px;
+				border-left: 2px dashed var(--brand-sub);
+				border-right: 2px dashed var(--brand-sub);
+				background: rgba(39, 92, 130, 0.04);
+				pointer-events: none;
+				z-index: 10;
+			}
+
+			.safe-zone-guide::after {
+				content: "SAFE ZONE (630 × 630)";
+				position: absolute;
+				top: 12px;
+				left: 50%;
+				transform: translateX(-50%);
+				font-family: var(--font-mono);
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--brand-sub);
+				background: rgba(255, 255, 255, 0.92);
+				padding: 2px 8px;
+				border-radius: 9999px;
+			}
+
+			body.guide-mode.show-guide .safe-zone-guide {
+				display: block;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="guide-controls">
+			<span>OGP Preview (1200 × 630)</span>
+			<button type="button" class="guide-btn" id="toggle-guide">
+				Toggle 630×630 Safe Zone
+			</button>
+		</div>
+
+		<main id="og-canvas" aria-label="sitecue Open Graph image">
+			<!-- Left Panel: sitecue Basecamp UI -->
+			<aside class="panel-basecamp" aria-hidden="true">
+				<div class="bc-rail">
+					<div class="bc-rail-pill">
+						<div class="bc-rail-circle">
+							<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+								<path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+							</svg>
+						</div>
+						<div class="bc-rail-group">
+							<img src="../public/logo.svg" alt="" width="15" height="15" style="display: block;" />
+							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<circle cx="11" cy="11" r="8" />
+								<path d="m21 21-4.3-4.3" />
+							</svg>
+							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="m16 6 4 14" />
+								<path d="M12 6v14" />
+								<path d="M8 8v12" />
+								<path d="M4 4v16" />
+							</svg>
+						</div>
+						<div class="bc-rail-circle">
+							<span class="bc-rail-user">User</span>
+						</div>
+					</div>
+				</div>
+
+				<div class="bc-main">
+					<!-- Weekly Progress Card -->
+					<div class="bc-card">
+						<p class="bc-card-title">Last 7 Days</p>
+						<div class="bc-ring-row">
+							<div class="bc-ring-wrap">
+								<svg width="58" height="58" viewBox="0 0 140 140" style="transform: rotate(-90deg);">
+									<circle cx="70" cy="70" r="56" stroke="#f4f4f5" stroke-width="10" fill="none" />
+									<circle cx="70" cy="70" r="56" stroke="#38a8f8" stroke-width="10" fill="none" stroke-dasharray="351.86" stroke-dashoffset="49.26" stroke-linecap="round" />
+									<circle cx="70" cy="70" r="42" stroke="#f4f4f5" stroke-width="10" fill="none" />
+									<circle cx="70" cy="70" r="42" stroke="#ff8104" stroke-width="10" fill="none" stroke-dasharray="263.89" stroke-dashoffset="84.45" stroke-linecap="round" />
+								</svg>
+								<div class="bc-ring-center">
+									<span class="bc-ring-num">42</span>
+									<span class="bc-ring-sub">notes</span>
+								</div>
+							</div>
+							<div class="bc-stats">
+								<div class="bc-stat-row">
+									<span class="bc-stat-label"><span class="dot info"></span>Notes</span>
+									<span class="bc-stat-val">39</span>
+								</div>
+								<div class="bc-stat-row">
+									<span class="bc-stat-label"><span class="dot idea"></span>Drafts</span>
+									<span class="bc-stat-val">3</span>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Domain Activity Card -->
+					<div class="bc-card" style="flex: 1; display: flex; flex-direction: column;">
+						<div class="bc-domain-head">
+							<span class="bc-domain-name">
+								<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<circle cx="12" cy="12" r="10" />
+									<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+									<path d="M2 12h20" />
+								</svg>
+								<span>github.com</span>
+							</span>
+							<span class="bc-domain-count">14</span>
+						</div>
+
+						<div class="bc-note-list">
+							<div class="bc-note-item">
+								<span class="mini-badge info">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<circle cx="12" cy="12" r="10" />
+										<path d="M12 16v-4" />
+										<path d="M12 8h.01" />
+									</svg>
+									<span>INFO</span>
+								</span>
+								<p class="bc-note-text">Run Biome check before opening PRs.</p>
+							</div>
+							<div class="bc-note-item">
+								<span class="mini-badge idea">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+										<path d="M9 18h6" />
+										<path d="M10 22h4" />
+									</svg>
+									<span>IDEA</span>
+								</span>
+								<p class="bc-note-text">Group release notes by workflow loop.</p>
+							</div>
+						</div>
+					</div>
+				</div>
+			</aside>
+
+			<!-- Right Panel: Chrome Extension Side Panel UI -->
+			<aside class="panel-extension" aria-hidden="true">
+				<div class="ext-header">
+					<div class="ext-title-row">
+						<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+							<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+							<path d="M7 11V7a5 5 0 0 1 9.9-1" />
+						</svg>
+						<p class="ext-title">Architecture Guide</p>
+					</div>
+					<p class="ext-url">docs.example.com/guide</p>
+				</div>
+
+				<div class="ext-tabs">
+					<span class="ext-tab active">Page</span>
+					<span class="ext-tab">Domain</span>
+					<span class="ext-tab">Inbox</span>
+				</div>
+
+				<div class="ext-plus-row">
+					<span class="ext-plus-btn">
+						<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M5 12h14" />
+							<path d="M12 5v14" />
+						</svg>
+					</span>
+				</div>
+
+				<div class="ext-notes-box">
+					<div class="ext-note-card">
+						<div class="ext-note-head">
+							<span class="mini-badge alert">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+									<path d="M12 9v4" />
+									<path d="M12 17h.01" />
+								</svg>
+								<span>ALERT</span>
+							</span>
+							<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#062032" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 17v5" />
+								<path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+							</svg>
+						</div>
+						<div class="ext-note-body">
+							<p class="ext-note-title">Verify cache headers</p>
+							<p class="ext-note-desc">Confirm Cache-Control before deploying routes.</p>
+						</div>
+					</div>
+
+					<div class="ext-note-card">
+						<div class="ext-note-head">
+							<span class="mini-badge idea">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+									<path d="M9 18h6" />
+									<path d="M10 22h4" />
+								</svg>
+								<span>IDEA</span>
+							</span>
+						</div>
+						<div class="ext-note-body">
+							<p class="ext-note-title">Compare i18n routing</p>
+							<p class="ext-note-desc">Keep notes anchored right where you browse.</p>
+						</div>
+					</div>
+				</div>
+			</aside>
+
+			<!-- Enlarged Center Safe-Zone Hero Content -->
+			<section class="center-stack">
+				<div class="brand-lockup">
+					<img
+						class="brand-logo"
+						src="../public/logo.svg"
+						alt="sitecue logo"
+						width="104"
+						height="104"
+					/>
+					<h1 class="brand-name">sitecue</h1>
+				</div>
+
+				<div class="url-bar">
+					<svg
+						class="url-icon"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<circle cx="12" cy="12" r="10" />
+						<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+						<path d="M2 12h20" />
+					</svg>
+					<span class="url-text">https://sitecue.app</span>
+				</div>
+
+				<div class="badges-row">
+					<span class="badge info">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="10" />
+							<path d="M12 16v-4" />
+							<path d="M12 8h.01" />
+						</svg>
+						<span>INFO</span>
+					</span>
+					<span class="badge alert">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+							<path d="M12 9v4" />
+							<path d="M12 17h.01" />
+						</svg>
+						<span>ALERT</span>
+					</span>
+					<span class="badge idea">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+							<path d="M9 18h6" />
+							<path d="M10 22h4" />
+						</svg>
+						<span>IDEA</span>
+					</span>
+				</div>
+			</section>
+
+			<div class="safe-zone-guide" aria-hidden="true"></div>
+		</main>
+
+		<script>
+			const params = new URLSearchParams(window.location.search);
+			if (params.get("guide") === "1") {
+				document.body.classList.add("guide-mode", "show-guide");
+				const toggleButton = document.getElementById("toggle-guide");
+				toggleButton?.addEventListener("click", () => {
+					document.body.classList.toggle("show-guide");
+				});
+			}
+		</script>
+	</body>
+</html>
