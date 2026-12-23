@@ -34,12 +34,12 @@ export default function StudioMaterialsPane({
 			</div>
 
 			{/* 2. Search Results: 独立スクロール領域 (flex-1 overflow-y-auto min-h-0) */}
-			<div className="flex-1 p-4 overflow-y-auto pb-safe w-full min-w-0 min-h-0">
+			<div className="flex-1 px-4 pb-4 overflow-y-auto pb-safe w-full min-w-0 min-h-0">
 				<SWRBoundary
 					data={searchResults}
 					isLoading={isSearching}
 					fallback={
-						<div className="grid grid-cols-[minmax(0,1fr)] gap-3 w-full min-w-0 overflow-hidden">
+						<div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-4 w-full min-w-0 overflow-hidden">
 							{["skel-1", "skel-2", "skel-3"].map((skelKey) => (
 								<div
 									key={skelKey}
@@ -50,7 +50,7 @@ export default function StudioMaterialsPane({
 					}
 				>
 					{(notes) => (
-						<div className="grid grid-cols-[minmax(0,1fr)] gap-3 w-full min-w-0">
+						<div className="grid grid-cols-[minmax(0,1fr)] gap-3 pt-4 w-full min-w-0">
 							{notes.length === 0 ? (
 								<div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200 px-4 py-8 text-center text-neutral-400">
 									<p className="text-sm font-medium">

@@ -140,8 +140,8 @@ export default function StudioReviewPane({
 			</div>
 
 			{/* 2. Review Notes リスト: min-w-0 ガード */}
-			<div className="flex-1 overflow-y-auto p-4 min-h-0 w-full min-w-0">
-				<div className="flex justify-between items-center mb-3">
+			<div className="flex-1 overflow-y-auto px-4 pb-4 min-h-0 w-full min-w-0">
+				<div className="flex justify-between items-center pt-4 mb-3">
 					<span className="text-xs font-bold text-neutral-400 uppercase tracking-widest">
 						{t("studio.reviewNotesCount", { count: reviewNotes.length })}
 					</span>

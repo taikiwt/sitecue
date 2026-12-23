@@ -39,6 +39,8 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 // Mock Supabase Auth / Client
+let mockReviewNotesData: Array<Record<string, unknown>> = [];
+
 vi.mock("@/utils/supabase/client", () => {
 	const mockSupabase = {
 		auth: {
@@ -51,15 +53,26 @@ vi.mock("@/utils/supabase/client", () => {
 				},
 			}),
 		},
-		from: vi.fn(() => ({
+		from: vi.fn((table: string) => ({
 			select: vi.fn().mockReturnThis(),
 			eq: vi.fn().mockReturnThis(),
-			order: vi.fn().mockResolvedValue({ data: [], error: null }),
+			order: vi.fn().mockImplementation(() =>
+				Promise.resolve({
+					data: table === "sitecue_notes" ? mockReviewNotesData : [],
+					error: null,
+				}),
+			),
 			maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
 			insert: vi.fn().mockReturnValue({
 				select: vi.fn().mockReturnValue({
 					single: vi.fn().mockResolvedValue({
-						data: { id: "draft-new", title: "New Title", content: "Content" },
+						data: {
+							id: "draft-new",
+							title: "New Title",
+							content: "Content",
+							created_at: "2026-12-23T10:00:00.000Z",
+							updated_at: "2026-12-23T10:00:00.000Z",
+						},
 						error: null,
 					}),
 				}),
@@ -72,6 +85,8 @@ vi.mock("@/utils/supabase/client", () => {
 								id: "draft-1",
 								title: "Updated Title",
 								content: "Content",
+								created_at: "2026-12-23T10:00:00.000Z",
+								updated_at: "2026-12-23T11:00:00.000Z",
 							},
 							error: null,
 						}),
@@ -247,6 +262,91 @@ describe("DraftEditor - Error Handling & Architecture", () => {
 		expect(
 			screen.getAllByPlaceholderText(/filter headings/i)[0],
 		).toBeInTheDocument();
+	});
+
+	it("More options メニューで既存ドラフト時は Info エリア（Created / Last updated）が表示され、新規未保存ドラフト時は非表示であること", async () => {
+		const user = userEvent.setup();
+		const queryClient = createTestQueryClient();
+		const { unmount } = render(
+			<QueryClientProvider client={queryClient}>
+				<DraftEditor initialDraft={mockDraft} />
+			</QueryClientProvider>,
+		);
+		const moreBtn = screen.getAllByRole("button", { name: "More options" })[0];
+		await user.click(moreBtn);
+		expect(await screen.findByText("Created")).toBeInTheDocument();
+		expect(screen.getByText("Last updated")).toBeInTheDocument();
+		unmount();
+
+		const newQueryClient = createTestQueryClient();
+		render(
+			<QueryClientProvider client={newQueryClient}>
+				<DraftEditor />
+			</QueryClientProvider>,
+		);
+		const newMoreBtn = screen.getAllByRole("button", {
+			name: "More options",
+		})[0];
+		await user.click(newMoreBtn);
+		expect(await screen.findByText("Save as Template")).toBeInTheDocument();
+		expect(screen.queryByText("Created")).not.toBeInTheDocument();
+		expect(screen.queryByText("Last updated")).not.toBeInTheDocument();
+	});
+
+	it("レビューノートの挿入ボタンを押すと未操作時は末尾へ挿入され、Undo で挿入前の内容へ戻せること", async () => {
+		mockReviewNotesData = [
+			{
+				id: "rev-1",
+				content: "Inserted Review Memo",
+				note_type: "info",
+				draft_id: "draft-1",
+				scope: "draft",
+				url_pattern: "sitecue://draft/draft-1",
+				user_id: "user-123",
+				created_at: "2026-12-23T10:00:00.000Z",
+				updated_at: "2026-12-23T10:00:00.000Z",
+				is_expanded: false,
+				is_favorite: false,
+				is_pinned: false,
+				is_resolved: false,
+				sort_order: 0,
+				tags: null,
+				deleted_at: null,
+			},
+		];
+		try {
+			const user = userEvent.setup();
+			const queryClient = createTestQueryClient();
+			render(
+				<QueryClientProvider client={queryClient}>
+					<DraftEditor initialDraft={mockDraft} />
+				</QueryClientProvider>,
+			);
+
+			const insertButtons = await screen.findAllByTitle("Insert to Editor");
+			await user.click(insertButtons[0]);
+
+			await waitFor(() => {
+				const editor = screen.getAllByTestId(
+					"codemirror-mock",
+				)[0] as HTMLTextAreaElement;
+				expect(editor.value).toContain("Inserted Review Memo");
+			});
+
+			const undoButton = screen.getAllByTitle("Undo (Ctrl+Z)")[0];
+			expect(undoButton).not.toBeDisabled();
+			await user.click(undoButton);
+
+			await waitFor(() => {
+				const editor = screen.getAllByTestId(
+					"codemirror-mock",
+				)[0] as HTMLTextAreaElement;
+				expect(editor.value).not.toContain("Inserted Review Memo");
+				expect(editor.value).toBe("Test Content");
+			});
+		} finally {
+			mockReviewNotesData = [];
+		}
 	});
 });
 

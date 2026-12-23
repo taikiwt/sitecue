@@ -212,6 +212,7 @@
 		"saveNote": "Save Note"
 	},
 	"studio": {
+		"info": "Info",
 		"createTemplate": "Create Template",
 		"editTemplate": "Edit Template",
 		"saveTemplate": "Save Template",

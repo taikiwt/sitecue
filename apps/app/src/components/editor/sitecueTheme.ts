@@ -3,8 +3,8 @@ import { EditorView } from "@codemirror/view";
 import { styleTags, Tag, tags as t } from "@lezer/highlight";
 
 // カスタムタグの定義
-// const listMarkTag = Tag.define();
-const allMarkersTag = Tag.define(); // すべての記号
+const listMarkTag = Tag.define(); // リスト記号（IME未確定時の太字継承防止のためboldなし）
+const allMarkersTag = Tag.define(); // その他の記号
 
 // パレットの定義
 const palettes = {
@@ -88,7 +88,8 @@ const sitecueViewTheme = EditorView.theme({
 
 // 3. HighlightStyle (文字の色)
 const sitecueHighlightStyle = HighlightStyle.define([
-	// --- 追加部分: リスト記号のスタイル ---
+	// --- リスト記号（太字なし）＆ その他記号 ---
+	{ tag: listMarkTag, color: activePalette.allMarkers },
 	{ tag: allMarkersTag, color: activePalette.allMarkers, fontWeight: "bold" },
 
 	// 見出し: 色よりも「太さ」と「サイズ」で差をつける
@@ -169,7 +170,7 @@ export const allMarkersExtension = {
 		styleTags({
 			HeaderMark: allMarkersTag, // # (見出し)
 			QuoteMark: allMarkersTag, // > (引用)
-			ListMark: allMarkersTag, // - * + (リスト)
+			ListMark: listMarkTag, // - * + (リスト: 太字なし)
 			LinkMark: allMarkersTag, // [ ] ( ) (リンク)
 			// EmphasisMark: allMarkersTag, // * _ (強調)
 			CodeMark: allMarkersTag, // ` (インラインコード)

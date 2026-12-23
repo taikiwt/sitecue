@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowLeft, Check, MoreHorizontal } from "lucide-react";
+import {
+	ArrowLeft,
+	Check,
+	LayoutTemplate,
+	MoreHorizontal,
+	Trash2,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CustomLink } from "@/components/ui/custom-link";
@@ -9,6 +15,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { formatLongDateTime } from "@/lib/dateFormat";
 import { cn } from "@/lib/utils";
 import UndoRedoControls from "./UndoRedoControls";
 
@@ -27,6 +34,8 @@ interface DraftEditorHeaderProps {
 	isDirty?: boolean;
 	backHref: string;
 	onBack?: () => void;
+	createdAt?: string | null;
+	updatedAt?: string | null;
 }
 
 export function DraftEditorHeader({
@@ -44,8 +53,29 @@ export function DraftEditorHeader({
 	isDirty = false,
 	backHref,
 	onBack,
+	createdAt,
+	updatedAt,
 }: DraftEditorHeaderProps) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const infoItems = [
+		createdAt
+			? {
+					key: "created",
+					label: t("notes.created"),
+					value: formatLongDateTime(createdAt, i18n.language),
+				}
+			: null,
+		updatedAt
+			? {
+					key: "updated",
+					label: t("notes.lastUpdated"),
+					value: formatLongDateTime(updatedAt, i18n.language),
+				}
+			: null,
+	].filter(
+		(item): item is { key: string; label: string; value: string } =>
+			item !== null,
+	);
 	return (
 		<header
 			className={cn(
@@ -123,27 +153,51 @@ export function DraftEditorHeader({
 							</Button>
 						}
 					/>
-					<PopoverContent align="end" className="w-48 p-2">
+					<PopoverContent align="end" className="w-60 p-2 overflow-hidden">
 						<div className="flex flex-col gap-1">
 							<Button
 								type="button"
 								variant="ghost"
-								className="w-full justify-start text-sm font-medium text-neutral-600 hover:text-action cursor-pointer"
+								className="w-full justify-start gap-2 text-sm font-medium text-muted-foreground hover-safe:text-action cursor-pointer"
 								onClick={onSaveAsTemplate}
 							>
-								{t("studio.saveAsTemplate")}
+								<LayoutTemplate
+									className="size-4 shrink-0"
+									aria-hidden="true"
+								/>
+								<span>{t("studio.saveAsTemplate")}</span>
 							</Button>
 							{hasDraftId && (
 								<Button
 									type="button"
 									variant="ghost"
-									className="w-full justify-start text-sm font-medium text-note-alert hover:bg-note-alert/10 cursor-pointer"
+									className="w-full justify-start gap-2 text-sm font-medium text-note-alert hover-safe:bg-note-alert/10 cursor-pointer"
 									onClick={onDeleteDraft}
 								>
-									{t("notes.deleteDraft")}
+									<Trash2 className="size-4 shrink-0" aria-hidden="true" />
+									<span>{t("notes.deleteDraft")}</span>
 								</Button>
 							)}
 						</div>
+						{hasDraftId && infoItems.length > 0 && (
+							<div className="-mx-2 -mb-2 mt-2 px-4 py-3 bg-base-surface border-t border-base-border/60 rounded-b-xl">
+								<div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
+									{t("studio.info")}
+								</div>
+								<dl className="space-y-1.5 text-xs">
+									{infoItems.map((item) => (
+										<div key={item.key} className="flex flex-col gap-0.5">
+											<dt className="text-[10px] text-muted-foreground">
+												{item.label}
+											</dt>
+											<dd className="text-action/80 font-mono text-[11px]">
+												{item.value}
+											</dd>
+										</div>
+									))}
+								</dl>
+							</div>
+						)}
 					</PopoverContent>
 				</Popover>
 			</div>

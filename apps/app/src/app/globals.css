@@ -320,13 +320,13 @@
         @apply text-lg;
     }
 
-    /* コードブロック（複数行）の装飾 */
-    .prose pre {
+    /* コードブロック（複数行）の装飾（not-prose 配下を除外） */
+    .prose pre:not(.not-prose *) {
         @apply bg-base-surface border border-base-border text-foreground p-4 rounded-lg;
     }
 
-    /* インラインコード（文中のコード）の装飾 */
-    .prose code {
+    /* インラインコード（文中のコード）の装飾（コードブロック内および not-prose 配下を除外） */
+    .prose :not(pre) > code:not(.not-prose *) {
         @apply bg-base-surface border border-base-border px-1.5 py-0.5 rounded-md text-sm text-foreground;
     }
 }
