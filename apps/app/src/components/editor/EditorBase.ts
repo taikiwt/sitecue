@@ -1,10 +1,13 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import type { Extension } from "@codemirror/state";
-// import { EditorView } from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { Strikethrough } from "@lezer/markdown";
 import { allMarkersExtension } from "./sitecueTheme";
+
+const disableSetextHeadingExtension = {
+	remove: ["SetextHeading"],
+};
 
 /**
  * Common extensions for CodeMirror Markdown editor.
@@ -14,7 +17,11 @@ export const editorExtensions: Extension[] = [
 		base: markdownLanguage,
 		codeLanguages: languages,
 		addKeymap: true,
-		extensions: [Strikethrough, allMarkersExtension],
+		extensions: [
+			Strikethrough,
+			disableSetextHeadingExtension,
+			allMarkersExtension,
+		],
 	}),
 	EditorView.lineWrapping,
 ];

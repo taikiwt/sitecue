@@ -135,6 +135,13 @@ export default function DraftEditor({
 	const [slug, setSlug] = useState(savedState.slug);
 
 	const [savedDraftId, setSavedDraftId] = useState<string | undefined>(draftId);
+	const [savedDraftMeta, setSavedDraftMeta] = useState<{
+		createdAt: string | null;
+		updatedAt: string | null;
+	}>({
+		createdAt: activeDraft?.created_at ?? null,
+		updatedAt: activeDraft?.updated_at ?? null,
+	});
 	useEffect(() => {
 		if (draftId) {
 			setSavedDraftId(draftId);
@@ -406,9 +413,22 @@ export default function DraftEditor({
 	};
 
 	const handleInsertToEditor = (noteContent: string) => {
-		const newContent = content ? `${content}\n\n${noteContent}` : noteContent;
-		setContent(newContent);
-		pushToHistory(newContent);
+		pushToHistory(content);
+		const activeEditor = isLargeDesktop
+			? editorRef.current
+			: mobileEditorRef.current;
+		const insertedContent = activeEditor?.insertAtCursor(noteContent);
+		const nextContent =
+			insertedContent !== null && insertedContent !== undefined
+				? insertedContent
+				: content
+					? `${content}\n\n${noteContent}`
+					: noteContent;
+		setContent(nextContent);
+		pushToHistory(nextContent);
+		if (!isDesktop) {
+			setIsMobileDrawerOpen(false);
+		}
 	};
 
 	const handleWeave = async () => {
@@ -562,6 +582,10 @@ export default function DraftEditor({
 
 				setDeletedNoteIds([]);
 				setSavedState({ content, title, slug });
+				setSavedDraftMeta((prev) => ({
+					createdAt: savedDraftData.created_at ?? prev.createdAt,
+					updatedAt: savedDraftData.updated_at ?? new Date().toISOString(),
+				}));
 				setHasUnsavedNotesChanges(false);
 
 				if (!targetDraftId) {
@@ -662,6 +686,12 @@ export default function DraftEditor({
 							isDirty={isDirty}
 							backHref="/notes?view=drafts"
 							onBack={handleBack}
+							createdAt={
+								savedDraftMeta.createdAt ?? activeDraft?.created_at ?? null
+							}
+							updatedAt={
+								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
+							}
 						/>
 
 						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
@@ -872,6 +902,12 @@ export default function DraftEditor({
 							isDirty={isDirty}
 							backHref="/notes?view=drafts"
 							onBack={handleBack}
+							createdAt={
+								savedDraftMeta.createdAt ?? activeDraft?.created_at ?? null
+							}
+							updatedAt={
+								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
+							}
 						/>
 
 						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">

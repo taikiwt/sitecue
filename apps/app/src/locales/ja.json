@@ -212,6 +212,7 @@
 		"saveNote": "ノートを保存"
 	},
 	"studio": {
+		"info": "情報",
 		"createTemplate": "テンプレートを作成",
 		"editTemplate": "テンプレートを編集",
 		"saveTemplate": "テンプレートを保存",

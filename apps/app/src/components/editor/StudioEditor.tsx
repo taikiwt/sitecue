@@ -28,6 +28,7 @@ interface StudioEditorProps extends EditorProps {
 
 export interface StudioEditorHandle {
 	scrollToPos: (pos: number) => void;
+	insertAtCursor: (text: string) => string | null;
 }
 
 // --- CM6 Hint Extension ---
@@ -90,6 +91,29 @@ export const StudioEditor = React.forwardRef<
 	useUnsavedChanges(isDirty);
 
 	const editorViewRef = useRef<EditorView | null>(null);
+	const hasUserInteractedRef = useRef(false);
+
+	const interactionTrackerExtension = useMemo(
+		() =>
+			EditorView.updateListener.of((update) => {
+				if (update.focusChanged && update.view.hasFocus) {
+					hasUserInteractedRef.current = true;
+					return;
+				}
+				if (
+					update.transactions.some(
+						(tr) =>
+							tr.isUserEvent("select") ||
+							tr.isUserEvent("input") ||
+							tr.isUserEvent("delete") ||
+							tr.isUserEvent("move"),
+					)
+				) {
+					hasUserInteractedRef.current = true;
+				}
+			}),
+		[],
+	);
 
 	React.useImperativeHandle(
 		ref,
@@ -97,6 +121,7 @@ export const StudioEditor = React.forwardRef<
 			scrollToPos: (pos: number) => {
 				const view = editorViewRef.current;
 				if (!view) return;
+				hasUserInteractedRef.current = true;
 				view.dispatch({
 					selection: { anchor: pos },
 					effects: EditorView.scrollIntoView(pos, {
@@ -105,6 +130,37 @@ export const StudioEditor = React.forwardRef<
 					}),
 				});
 				view.focus();
+			},
+			insertAtCursor: (text: string) => {
+				const view = editorViewRef.current;
+				if (!view) return null;
+				const docLength = view.state.doc.length;
+				let from: number;
+				let to: number;
+				let insertText: string;
+
+				if (!hasUserInteractedRef.current) {
+					from = docLength;
+					to = docLength;
+					insertText = docLength > 0 ? `\n\n${text}` : text;
+				} else {
+					const selection = view.state.selection.main;
+					from = selection.from;
+					to = selection.to;
+					insertText = text;
+				}
+
+				const nextCursorPos = from + insertText.length;
+				view.dispatch({
+					changes: { from, to, insert: insertText },
+					selection: { anchor: nextCursorPos },
+					effects: EditorView.scrollIntoView(nextCursorPos, {
+						y: "nearest",
+					}),
+				});
+				hasUserInteractedRef.current = true;
+				view.focus();
+				return view.state.doc.toString();
 			},
 		}),
 		[],
@@ -186,9 +242,10 @@ export const StudioEditor = React.forwardRef<
 			...editorExtensions,
 			...(Array.isArray(sitecueTheme) ? sitecueTheme : [sitecueTheme]),
 			studioScrollPaddingTheme,
+			interactionTrackerExtension,
 			...hintExtension,
 		],
-		[hintExtension],
+		[hintExtension, interactionTrackerExtension],
 	);
 
 	return (

@@ -47,40 +47,63 @@ interface CodeBlockNodeProps {
 	children: React.ReactNode;
 	className?: string;
 	codeString: string;
+	language: string;
 }
 
 function CodeBlockNode({
 	children,
 	className,
 	codeString,
+	language,
 }: CodeBlockNodeProps) {
 	const { t } = useTranslation();
 	const [isWrapped, setIsWrapped] = useState(false);
 
 	return (
-		<div className="relative group my-4 not-prose min-w-0 w-full max-w-full">
-			<div className="absolute top-2 right-2 z-[1] flex items-center gap-1 opacity-100 pointer-fine:opacity-0 group-hover-safe:opacity-100 transition-opacity duration-200">
-				<button
-					type="button"
-					onClick={() => setIsWrapped(!isWrapped)}
-					className="p-1.5 rounded-md bg-base-surface/80 dark:bg-neutral-800/80 backdrop-blur-sm border border-base-border dark:border-neutral-700 text-gray-500 hover:text-action dark:hover:text-neutral-100 transition-colors cursor-pointer flex items-center justify-center"
-					title={isWrapped ? t("common.disableWrap") : t("common.wrapText")}
-				>
-					<WrapText className="w-3.5 h-3.5" aria-hidden="true" />
-				</button>
-				<InlineCopyButton
-					text={codeString}
-					className="bg-base-surface/80 dark:bg-neutral-800/80 backdrop-blur-sm border border-base-border dark:border-neutral-700 text-gray-500 hover:text-action dark:hover:text-neutral-100"
-				/>
+		<div className="my-4 not-prose min-w-0 w-full max-w-full rounded-xl border border-base-border bg-base-bg overflow-hidden">
+			<div className="flex items-center justify-between px-3 py-1.5 bg-base-surface border-b border-base-border select-none">
+				<span className="text-[11px] font-mono text-muted-foreground leading-none">
+					{language}
+				</span>
+				<div className="flex items-center gap-1">
+					<button
+						type="button"
+						onClick={() => setIsWrapped((prev) => !prev)}
+						aria-pressed={isWrapped}
+						aria-label={
+							isWrapped ? t("common.disableWrap") : t("common.wrapText")
+						}
+						title={isWrapped ? t("common.disableWrap") : t("common.wrapText")}
+						className={cn(
+							"p-1.5 rounded-md transition-colors cursor-pointer flex items-center justify-center",
+							isWrapped
+								? "bg-action text-action-text"
+								: "text-muted-foreground hover-safe:text-action hover-safe:bg-muted",
+						)}
+					>
+						<WrapText className="w-3.5 h-3.5" aria-hidden="true" />
+					</button>
+					<InlineCopyButton
+						text={codeString}
+						className="text-muted-foreground hover-safe:text-action hover-safe:bg-muted"
+					/>
+				</div>
 			</div>
-			{/* codeblock */}
 			<pre
 				className={cn(
-					"overflow-x-auto rounded-xl bg-base-bg dark:bg-neutral-900 border border-base-border dark:border-neutral-800 p-4 text-xs md:text-sm font-mono leading-relaxed transition-all duration-200 w-full max-w-full min-w-0",
+					"overflow-x-auto bg-base-bg border-0 rounded-none p-4 text-xs md:text-sm font-mono leading-relaxed transition-all duration-200 w-full max-w-full min-w-0 m-0",
 					isWrapped && "whitespace-pre-wrap break-all",
 				)}
 			>
-				<code className={className}>{children}</code>
+				<code
+					className={cn(
+						"block border-0 rounded-none bg-transparent p-0",
+						className,
+					)}
+					style={{ background: "transparent", padding: 0 }}
+				>
+					{children}
+				</code>
 			</pre>
 		</div>
 	);
@@ -271,30 +294,44 @@ export default function MarkdownRenderer({
 					);
 				},
 				// Code Styling
-				code(props) {
-					const { children, className, node: _node, ...rest } = props;
-					const match = /language-(\w+)/.exec(className || "");
-					const isBlock = match || String(children).includes("\n");
-
-					if (!isBlock) {
+				pre: ({ children }) => {
+					const child = React.Children.toArray(children)[0];
+					if (
+						React.isValidElement<{
+							className?: string;
+							children?: React.ReactNode;
+							"data-code-class"?: string;
+						}>(child)
+					) {
+						const codeClassName =
+							child.props["data-code-class"] ?? child.props.className;
+						const codeChildren = child.props.children;
+						const match = /language-([\w-]+)/.exec(codeClassName || "");
+						const language = match ? match[1] : "text";
+						const rawText = extractText(codeChildren);
+						const codeString = rawText.replace(/\n$/, "");
 						return (
-							<code
-								{...rest}
-								className="px-1.5 py-0.5 bg-base-surface dark:bg-neutral-800 text-action dark:text-neutral-100 rounded font-mono text-[0.85em] before:content-none after:content-none"
+							<CodeBlockNode
+								className={codeClassName}
+								codeString={codeString}
+								language={language}
 							>
-								{children}
-							</code>
+								{withHighlight(codeChildren)}
+							</CodeBlockNode>
 						);
 					}
-
-					// Block Code
-					const rawText = extractText(children);
-					const codeString = rawText.replace(/\n$/, "");
-
+					return <pre>{children}</pre>;
+				},
+				code(props) {
+					const { children, className, node: _node, ...rest } = props;
 					return (
-						<CodeBlockNode className={className} codeString={codeString}>
-							{withHighlight(children)}
-						</CodeBlockNode>
+						<code
+							{...rest}
+							data-code-class={className}
+							className="px-1.5 py-0.5 bg-base-surface dark:bg-neutral-800 text-action dark:text-neutral-100 rounded font-mono text-[0.85em] before:content-none after:content-none"
+						>
+							{children}
+						</code>
 					);
 				},
 				// Checkbox styling (remark-gfm)

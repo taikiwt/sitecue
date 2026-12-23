@@ -91,11 +91,51 @@ function NoteCardBase({
 	const isCollapsed = isOverflowing && !isExpanded;
 	const contentRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
+	const topSentinelRef = useRef<HTMLDivElement | null>(null);
+	const bottomSentinelRef = useRef<HTMLDivElement | null>(null);
+	const [isStuck, setIsStuck] = useState(false);
 	const prevExpandedRef = useRef(isExpanded);
 	const { onKeyDown, onPaste } = useMarkdownAssist();
 
 	const charCount = editContent.length;
 	const isOverLimit = charCount > maxNoteLength;
+
+	useEffect(() => {
+		const topSentinel = topSentinelRef.current;
+		const bottomSentinel = bottomSentinelRef.current;
+		if (
+			!topSentinel ||
+			!bottomSentinel ||
+			typeof IntersectionObserver === "undefined"
+		) {
+			return;
+		}
+		const scrollRoot = topSentinel.closest(".overflow-y-auto");
+		let isTopPassed = false;
+		let isBottomReached = false;
+		const updateStuck = () => {
+			setIsStuck(isTopPassed && !isBottomReached);
+		};
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					const rootTop = entry.rootBounds?.top ?? 0;
+					if (entry.target === topSentinel) {
+						isTopPassed =
+							!entry.isIntersecting && entry.boundingClientRect.top < rootTop;
+					} else if (entry.target === bottomSentinel) {
+						isBottomReached =
+							!entry.isIntersecting && entry.boundingClientRect.top <= rootTop;
+					}
+				}
+				updateStuck();
+			},
+			{ root: scrollRoot, threshold: [0, 1] },
+		);
+		observer.observe(topSentinel);
+		observer.observe(bottomSentinel);
+		return () => observer.disconnect();
+	}, []);
 
 	useEffect(() => {
 		if (prevExpandedRef.current && !isExpanded) {
@@ -174,13 +214,36 @@ function NoteCardBase({
 		<div
 			ref={cardRef}
 			className={cn(
-				"group cursor-default rounded-xl border border-base-border bg-base-bg relative flex flex-col transition-all hover:border-neutral-400 min-w-0 w-full overflow-visible",
+				"group cursor-default rounded-xl border border-base-border bg-base-bg relative flex flex-col transition-all hover:border-neutral-400 min-w-0 w-full overflow-clip",
 				note.is_resolved && "opacity-60 bg-neutral-50/50",
 			)}
 		>
+			<div
+				ref={topSentinelRef}
+				aria-hidden="true"
+				className="absolute top-0 left-0 right-0 h-px pointer-events-none"
+			/>
+			<div
+				ref={bottomSentinelRef}
+				aria-hidden="true"
+				className="absolute bottom-14 left-0 right-0 h-px pointer-events-none"
+			/>
 			{isEditing ? (
-				<div className="space-y-3 flex flex-col flex-1 min-w-0 relative animate-fadeIn p-3.5">
-					<div className="sticky top-0 z-10 bg-base-bg rounded-t-xl flex flex-col gap-0 shrink-0 select-none border-b border-base-border/20 pb-2">
+				<div className="space-y-3 flex flex-col flex-1 min-w-0 relative animate-fadeIn">
+					<div
+						className={cn(
+							"sticky z-20 flex flex-col gap-0 shrink-0 select-none transition-all duration-200 px-3.5 py-2",
+							isStuck
+								? "top-1.5 mx-1.5 rounded-2xl border border-base-border shadow-2xs bg-base-bg/70 backdrop-blur-md"
+								: "top-0 rounded-t-xl border-b border-base-border/60 bg-base-bg",
+						)}
+					>
+						{isStuck && (
+							<div
+								aria-hidden="true"
+								className="pointer-events-none absolute -top-2 -left-1.5 -right-1.5 h-3 bg-linear-to-b from-base-bg via-base-bg/80 to-transparent"
+							/>
+						)}
 						<div className="flex items-center justify-between w-full min-h-[36px]">
 							<span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">
 								{t("studio.editingNote")}
@@ -257,7 +320,7 @@ function NoteCardBase({
 						</div>
 					</div>
 
-					<div className="flex-1 min-w-0 w-full pt-1">
+					<div className="flex-1 min-w-0 w-full px-3.5 pt-1">
 						<TextareaAutosize
 							autoFocus
 							value={editContent}
@@ -279,7 +342,7 @@ function NoteCardBase({
 						/>
 					</div>
 
-					<div className="flex items-center justify-end text-[10px] font-mono font-bold">
+					<div className="flex items-center justify-end px-3.5 pb-3 text-[10px] font-mono font-bold">
 						<span
 							className={cn(
 								isOverLimit ? "text-note-alert" : "text-neutral-400",
@@ -292,7 +355,20 @@ function NoteCardBase({
 			) : (
 				<div className="flex flex-col flex-1 min-w-0">
 					{/* Sticky Header: 親スクロールコンテナに対して確実に吸着動作 */}
-					<div className="sticky top-0 z-10 bg-base-bg rounded-t-xl flex flex-col gap-0 select-none border-b border-base-border/20 px-3.5 pt-3 pb-2">
+					<div
+						className={cn(
+							"sticky z-20 flex flex-col gap-0 select-none transition-all duration-200",
+							isStuck
+								? "top-1.5 mx-1.5 rounded-full border border-base-border shadow-2xs bg-base-bg/70 backdrop-blur-md px-3 py-1.5"
+								: "top-0 rounded-t-xl border-b border-base-border/60 bg-base-bg px-3.5 pt-3 pb-2",
+						)}
+					>
+						{isStuck && (
+							<div
+								aria-hidden="true"
+								className="pointer-events-none absolute -top-2 -left-1.5 -right-1.5 h-3 bg-linear-to-b from-base-bg via-base-bg/80 to-transparent"
+							/>
+						)}
 						<div className="flex items-center justify-between w-full min-h-[32px] gap-2">
 							<div className="flex items-center gap-1.5 min-w-0">
 								{dragHandleProps && (
@@ -414,7 +490,12 @@ function NoteCardBase({
 					</div>
 
 					{/* Content Area: 本文直近で横膨張を防止（min-w-0 w-full break-words） */}
-					<div className="px-3.5 py-2.5 flex-1 min-w-0 w-full overflow-hidden">
+					<div
+						className={cn(
+							"px-3.5 flex-1 min-w-0 w-full overflow-hidden",
+							isOverflowing && isExpanded ? "pt-7 pb-2.5" : "py-2.5",
+						)}
+					>
 						<div
 							className={cn(
 								"relative w-full min-w-0",

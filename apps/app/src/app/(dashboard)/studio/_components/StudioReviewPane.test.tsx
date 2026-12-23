@@ -141,4 +141,39 @@ describe("StudioReviewPane Component", () => {
 		expect(screen.getByTitle("Drag to reorder")).toBeInTheDocument();
 		expect(screen.getByText("Test Review Note")).toBeInTheDocument();
 	});
+
+	it("NoteCard が overflow-clip と z-20 スティッキーヘッダーを持ち、リストスクロール領域に上端パディングの隙間がないこと", () => {
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: { retry: false },
+				mutations: { retry: false },
+			},
+		});
+		const { container } = render(
+			<QueryClientProvider client={queryClient}>
+				<StudioReviewPane
+					reviewNotes={mockNotes}
+					isLoadingReview={false}
+					isWeaving={false}
+					onAddNote={vi.fn()}
+					onDeleteAllNotes={vi.fn()}
+					onDeleteNote={vi.fn()}
+					onGenerateReview={vi.fn()}
+					onInsertToEditor={vi.fn()}
+					onReorderNotes={vi.fn()}
+					onUpdateNote={vi.fn()}
+					onWeave={vi.fn()}
+					isGeneratingReview={false}
+				/>
+			</QueryClientProvider>,
+		);
+
+		const scrollArea = container.querySelector(".overflow-y-auto");
+		expect(scrollArea).toHaveClass("px-4", "pb-4");
+		expect(scrollArea).not.toHaveClass("p-4");
+
+		const card = container.querySelector(".overflow-clip");
+		expect(card).toBeInTheDocument();
+		expect(card?.querySelector(".sticky.z-20")).toBeInTheDocument();
+	});
 });

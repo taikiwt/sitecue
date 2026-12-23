@@ -17,14 +17,17 @@ vi.mock("@/components/ui/inline-copy-button", () => ({
 }));
 
 describe("MarkdownRenderer", () => {
-	it("renders a code block and toggles wrapping", async () => {
+	it("renders a single non-nested <pre> with header bar and toggles wrapping", async () => {
 		const content = "```javascript\nconst a = 1;\n```";
-		render(<MarkdownRenderer content={content} />);
+		const { container } = render(<MarkdownRenderer content={content} />);
+		expect(container.querySelectorAll("pre")).toHaveLength(1);
+		expect(screen.getByText("javascript")).toBeInTheDocument();
 
 		const wrapButton = screen.getByTitle("Wrap text");
-		const pre = wrapButton.closest("div")?.nextElementSibling as HTMLPreElement;
+		const pre = container.querySelector("pre") as HTMLPreElement;
 		expect(pre).toBeInTheDocument();
 		expect(pre).not.toHaveClass("whitespace-pre-wrap");
+		expect(wrapButton).toHaveAttribute("aria-pressed", "false");
 
 		await act(async () => {
 			fireEvent.click(wrapButton);
@@ -33,6 +36,7 @@ describe("MarkdownRenderer", () => {
 		expect(pre).toHaveClass("whitespace-pre-wrap");
 		expect(pre).toHaveClass("break-all");
 		expect(wrapButton).toHaveAttribute("title", "Disable wrap");
+		expect(wrapButton).toHaveAttribute("aria-pressed", "true");
 
 		await act(async () => {
 			fireEvent.click(wrapButton);
@@ -42,18 +46,17 @@ describe("MarkdownRenderer", () => {
 		expect(wrapButton).toHaveAttribute("title", "Wrap text");
 	});
 
-	it("shows wrap and copy buttons on hover (group hover simulation)", async () => {
-		const content = "```javascript\nconst a = 1;\n```";
-		render(<MarkdownRenderer content={content} />);
-
-		const wrapButton = screen.getByTitle("Wrap text");
-		const _copyButton = screen.getByTestId("copy-button");
-
-		// The buttons have opacity-100 pointer-fine:opacity-0 group-hover-safe:opacity-100
-		// In JSDOM, classes are just strings, so we check if they have the correct classes
-		const container = wrapButton.closest("div");
-		expect(container).toHaveClass("opacity-100");
-		expect(container).toHaveClass("group-hover-safe:opacity-100");
+	it("shows language fallback 'text' and always-visible copy button without hover classes", () => {
+		const content = "```\nplain snippet\n```";
+		const { container } = render(<MarkdownRenderer content={content} />);
+		expect(container.querySelectorAll("pre")).toHaveLength(1);
+		expect(screen.getByText("text")).toBeInTheDocument();
+		const copyButton = screen.getByTestId("copy-button");
+		expect(copyButton).toBeInTheDocument();
+		expect(copyButton).toHaveAttribute("aria-label", "Copy plain snippet");
+		expect(copyButton.closest("div")?.className).not.toContain(
+			"pointer-fine:opacity-0",
+		);
 	});
 
 	it("プロトコルが省略された外部リンクにhttps://が補完されること", () => {
@@ -75,11 +78,11 @@ describe("MarkdownRenderer", () => {
 		expect(codeEl?.textContent).toContain("const a = 1;\n\n\nconst b = 2;");
 	});
 
-	it("searchQueryが指定された場合にテキストノードのみを<mark>でハイライトし一致件数を通知すること", () => {
+	it("searchQueryが指定された場合に本文およびコードブロック内のテキストノードを<mark>でハイライトし一致件数を通知すること", () => {
 		const onMatchCountChange = vi.fn();
 		const { container } = render(
 			<MarkdownRenderer
-				content={"Hello **world**, hello `code` world"}
+				content={"Hello **world**\n\n```ts\nconst hello = 1;\n```"}
 				searchQuery="hello"
 				activeMatchIndex={1}
 				onMatchCountChange={onMatchCountChange}
