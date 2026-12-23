@@ -122,6 +122,26 @@ describe("DraftEditor - Error Handling & Architecture", () => {
 		});
 
 	it("Weave機能がAPIエラーになった際、エラーメッセージがトーストで表示されること", async () => {
+		mockReviewNotesData = [
+			{
+				id: "rev-weave-err-1",
+				content: "Active review note for weave",
+				note_type: "info",
+				draft_id: "draft-1",
+				scope: "draft",
+				url_pattern: "sitecue://draft/draft-1",
+				user_id: "user-123",
+				created_at: "2026-12-23T10:00:00.000Z",
+				updated_at: "2026-12-23T10:00:00.000Z",
+				is_expanded: false,
+				is_favorite: false,
+				is_pinned: false,
+				is_resolved: false,
+				sort_order: 0,
+				tags: null,
+				deleted_at: null,
+			},
+		];
 		server.use(
 			http.post("*/ai/weave", () => {
 				return HttpResponse.json(
@@ -130,33 +150,32 @@ describe("DraftEditor - Error Handling & Architecture", () => {
 				);
 			}),
 		);
-
-		const renderWithProvider = (ui: React.ReactElement) => {
-			const queryClient = createTestQueryClient();
-			return render(
-				<QueryClientProvider client={queryClient}>
-					<Toaster />
-					{ui}
-				</QueryClientProvider>,
+		try {
+			const renderWithProvider = (ui: React.ReactElement) => {
+				const queryClient = createTestQueryClient();
+				return render(
+					<QueryClientProvider client={queryClient}>
+						<Toaster />
+						{ui}
+					</QueryClientProvider>,
+				);
+			};
+			const user = userEvent.setup();
+			renderWithProvider(
+				<DraftEditor initialDraft={mockDraft} template={null} />,
 			);
-		};
-
-		const user = userEvent.setup();
-
-		renderWithProvider(
-			<DraftEditor initialDraft={mockDraft} template={null} />,
-		);
-
-		const weaveButtons = await screen.findAllByRole("button", {
-			name: /weave/i,
-		});
-		await user.click(weaveButtons[0]);
-
-		expect(
-			await screen.findByText(
-				"The AI server is currently busy. Please wait a moment and try again.",
-			),
-		).toBeInTheDocument();
+			const weaveButtons = await screen.findAllByRole("button", {
+				name: /weave/i,
+			});
+			await user.click(weaveButtons[0]);
+			expect(
+				await screen.findByText(
+					"The AI server is currently busy. Please wait a moment and try again.",
+				),
+			).toBeInTheDocument();
+		} finally {
+			mockReviewNotesData = [];
+		}
 	});
 
 	it("手元キャッシュ（オブジェクト形式含む）から0msでデータが復元され、スケルトンなしで即時描画されること", async () => {
