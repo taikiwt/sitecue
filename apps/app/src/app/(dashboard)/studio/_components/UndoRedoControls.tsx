@@ -19,7 +19,7 @@ export default function UndoRedoControls({
 }: UndoRedoControlsProps) {
 	const { t } = useTranslation();
 	return (
-		<div className="flex items-center gap-1 border-x border-neutral-100 px-4">
+		<div className="flex items-center gap-1 border-x border-neutral-100 px-1.5 md:px-4">
 			<Button
 				variant="ghost"
 				size="icon"

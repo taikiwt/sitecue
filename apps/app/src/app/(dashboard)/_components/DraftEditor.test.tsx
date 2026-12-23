@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { StrictMode } from "react";
 import { Toaster } from "react-hot-toast";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../../vitest.setup";
@@ -369,5 +370,193 @@ describe("DraftEditor - Local Suspense Shell Protection", () => {
 		expect(
 			screen.getAllByPlaceholderText("Title (optional)")[0],
 		).toBeInTheDocument();
+	});
+});
+
+describe("DraftEditor - Preview Mode & Outline Jump", () => {
+	const createTestQueryClient = () =>
+		new QueryClient({
+			defaultOptions: {
+				queries: { retry: false },
+				mutations: { retry: false },
+			},
+		});
+
+	it("プレビューボタン切替でMarkdownプレビューと読み取り専用タイトルが表示され、空本文時はNothing to preview.が表示されること", async () => {
+		const user = userEvent.setup();
+		const queryClient = createTestQueryClient();
+		const draftWithMarkdown: Draft = {
+			...mockDraft,
+			title: "Preview Title",
+			content: "# Section One\n\nBody text",
+		};
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<DraftEditor initialDraft={draftWithMarkdown} />
+			</QueryClientProvider>,
+		);
+
+		const previewButtons = screen.getAllByRole("button", {
+			name: "Preview Markdown",
+		});
+		await user.click(previewButtons[0]);
+
+		expect(
+			screen.getAllByRole("heading", { name: "Preview Title" })[0],
+		).toBeInTheDocument();
+		expect(
+			screen.getAllByRole("heading", { name: "Section One" })[0],
+		).toBeInTheDocument();
+		expect(previewButtons[0]).toHaveAttribute("aria-pressed", "true");
+
+		// 空本文時
+		const emptyDraft: Draft = {
+			...mockDraft,
+			id: "draft-empty",
+			title: "",
+			content: "",
+		};
+		render(
+			<QueryClientProvider client={createTestQueryClient()}>
+				<DraftEditor initialDraft={emptyDraft} />
+			</QueryClientProvider>,
+		);
+		const allPreviewBtns = screen.getAllByRole("button", {
+			name: "Preview Markdown",
+		});
+		await user.click(allPreviewBtns[allPreviewBtns.length - 1]);
+		expect(screen.getAllByText("Nothing to preview.")[0]).toBeInTheDocument();
+	});
+
+	it("プレビュー中もStudioEditorをhidden保持し、レビューノート挿入・Undo・OUTLINE見出しジャンプが動作すること", async () => {
+		mockReviewNotesData = [
+			{
+				id: "rev-preview-1",
+				content: "Inserted While Preview",
+				note_type: "info",
+				draft_id: "draft-1",
+				scope: "draft",
+				url_pattern: "sitecue://draft/draft-1",
+				user_id: "user-123",
+				created_at: "2026-12-23T10:00:00.000Z",
+				updated_at: "2026-12-23T10:00:00.000Z",
+				is_expanded: false,
+				is_favorite: false,
+				is_pinned: false,
+				is_resolved: false,
+				sort_order: 0,
+				tags: null,
+				deleted_at: null,
+			},
+		];
+
+		try {
+			const user = userEvent.setup();
+			const queryClient = createTestQueryClient();
+			const draftWithHeadings: Draft = {
+				...mockDraft,
+				content: "# First Heading\n\nParagraph\n\n## Second Heading\n\nDetails",
+			};
+
+			render(
+				<StrictMode>
+					<QueryClientProvider client={queryClient}>
+						<DraftEditor initialDraft={draftWithHeadings} />
+					</QueryClientProvider>
+				</StrictMode>,
+			);
+
+			const previewButton = screen.getAllByRole("button", {
+				name: "Preview Markdown",
+			})[0];
+			await user.click(previewButton);
+
+			// StudioEditor がアンマウントされず hidden 保持されていること
+			const editor = screen.getAllByTestId(
+				"codemirror-mock",
+			)[0] as HTMLTextAreaElement;
+			expect(editor).toBeInTheDocument();
+			expect(editor.closest(".hidden")).not.toBeNull();
+
+			// プレビュー中にレビューノートを挿入
+			const insertButtons = await screen.findAllByTitle("Insert to Editor");
+			await user.click(insertButtons[0]);
+
+			await waitFor(() => {
+				expect(editor.value).toContain("Inserted While Preview");
+			});
+
+			// Undo で挿入前へ戻る
+			const undoButton = screen.getAllByTitle("Undo (Ctrl+Z)")[0];
+			await user.click(undoButton);
+
+			await waitFor(() => {
+				expect(editor.value).not.toContain("Inserted While Preview");
+				expect(editor.value).toBe(
+					"# First Heading\n\nParagraph\n\n## Second Heading\n\nDetails",
+				);
+			});
+
+			// OUTLINE タブで見出しをクリックするとプレビュー内の見出しへ scrollIntoView が呼ばれること
+			const outlineTab = screen.getAllByRole("button", { name: "OUTLINE" })[0];
+			await user.click(outlineTab);
+
+			const firstHeadingEl = screen.getAllByRole("heading", {
+				name: "First Heading",
+			})[0];
+			const secondHeadingEl = screen.getAllByRole("heading", {
+				name: "Second Heading",
+			})[0];
+			const firstScrollMock = vi.fn();
+			const secondScrollMock = vi.fn();
+			firstHeadingEl.scrollIntoView = firstScrollMock;
+			secondHeadingEl.scrollIntoView = secondScrollMock;
+
+			await user.click(
+				screen.getAllByRole("button", { name: /First Heading/ })[0],
+			);
+			expect(firstScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+
+			await user.click(
+				screen.getAllByRole("button", { name: /Second Heading/ })[0],
+			);
+			expect(secondScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+		} finally {
+			mockReviewNotesData = [];
+		}
+	});
+
+	it("モバイル表示時の右下フローティングボタンのラベルがPanelであること", () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: false,
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			const queryClient = createTestQueryClient();
+			render(
+				<QueryClientProvider client={queryClient}>
+					<DraftEditor initialDraft={mockDraft} />
+				</QueryClientProvider>,
+			);
+
+			expect(screen.getByRole("button", { name: "Panel" })).toBeInTheDocument();
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
 	});
 });

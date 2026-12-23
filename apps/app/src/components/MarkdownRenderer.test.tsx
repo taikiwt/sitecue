@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import MarkdownRenderer from "./MarkdownRenderer";
 
@@ -94,5 +95,34 @@ describe("MarkdownRenderer", () => {
 		expect(marks[0]).not.toHaveAttribute("data-search-active", "true");
 		expect(marks[1]).toHaveAttribute("data-search-active", "true");
 		expect(onMatchCountChange).toHaveBeenCalledWith(2);
+	});
+
+	it("StrictMode下でもh1〜h4にdata-outline-heading='true'が付与され、h5には付与されず、検索ハイライトと共存すること", () => {
+		const { container } = render(
+			<StrictMode>
+				<MarkdownRenderer
+					content={
+						"# Heading One\n\n## Heading Two\n\n### Heading Three\n\n#### Heading Four\n\n##### Heading Five"
+					}
+					searchQuery="Heading"
+				/>
+			</StrictMode>,
+		);
+
+		const outlineHeadings = container.querySelectorAll(
+			'[data-outline-heading="true"]',
+		);
+		expect(outlineHeadings).toHaveLength(4);
+		expect(outlineHeadings[0].tagName).toBe("H1");
+		expect(outlineHeadings[1].tagName).toBe("H2");
+		expect(outlineHeadings[2].tagName).toBe("H3");
+		expect(outlineHeadings[3].tagName).toBe("H4");
+
+		const h5 = container.querySelector("h5");
+		expect(h5).not.toHaveAttribute("data-outline-heading");
+		expect(container.querySelector("[data-heading-index]")).toBeNull();
+
+		const marks = container.querySelectorAll('mark[data-search-match="true"]');
+		expect(marks).toHaveLength(5);
 	});
 });

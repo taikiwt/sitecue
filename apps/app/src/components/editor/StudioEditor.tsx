@@ -28,7 +28,10 @@ interface StudioEditorProps extends EditorProps {
 
 export interface StudioEditorHandle {
 	scrollToPos: (pos: number) => void;
-	insertAtCursor: (text: string) => string | null;
+	insertAtCursor: (
+		text: string,
+		options?: { shouldFocus?: boolean },
+	) => string | null;
 }
 
 // --- CM6 Hint Extension ---
@@ -131,9 +134,10 @@ export const StudioEditor = React.forwardRef<
 				});
 				view.focus();
 			},
-			insertAtCursor: (text: string) => {
+			insertAtCursor: (text: string, options?: { shouldFocus?: boolean }) => {
 				const view = editorViewRef.current;
 				if (!view) return null;
+				const shouldFocus = options?.shouldFocus ?? true;
 				const docLength = view.state.doc.length;
 				let from: number;
 				let to: number;
@@ -154,12 +158,18 @@ export const StudioEditor = React.forwardRef<
 				view.dispatch({
 					changes: { from, to, insert: insertText },
 					selection: { anchor: nextCursorPos },
-					effects: EditorView.scrollIntoView(nextCursorPos, {
-						y: "nearest",
-					}),
+					...(shouldFocus
+						? {
+								effects: EditorView.scrollIntoView(nextCursorPos, {
+									y: "nearest",
+								}),
+							}
+						: {}),
 				});
 				hasUserInteractedRef.current = true;
-				view.focus();
+				if (shouldFocus) {
+					view.focus();
+				}
 				return view.state.doc.toString();
 			},
 		}),

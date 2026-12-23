@@ -3,6 +3,7 @@
 import {
 	ArrowLeft,
 	Check,
+	Eye,
 	LayoutTemplate,
 	MoreHorizontal,
 	Trash2,
@@ -36,6 +37,8 @@ interface DraftEditorHeaderProps {
 	onBack?: () => void;
 	createdAt?: string | null;
 	updatedAt?: string | null;
+	isPreview?: boolean;
+	onTogglePreview?: () => void;
 }
 
 export function DraftEditorHeader({
@@ -55,6 +58,8 @@ export function DraftEditorHeader({
 	onBack,
 	createdAt,
 	updatedAt,
+	isPreview = false,
+	onTogglePreview,
 }: DraftEditorHeaderProps) {
 	const { t, i18n } = useTranslation();
 	const infoItems = [
@@ -79,7 +84,7 @@ export function DraftEditorHeader({
 	return (
 		<header
 			className={cn(
-				"flex items-center justify-between border-b border-neutral-100 px-6 py-4 transition-all duration-300",
+				"flex items-center justify-between border-b border-neutral-100 px-3 py-3 md:px-6 md:py-4 transition-all duration-300",
 				!isSidebarOpen && "md:pl-16",
 			)}
 		>
@@ -104,7 +109,29 @@ export function DraftEditorHeader({
 				)}
 			</div>
 
-			<div className="flex items-center gap-4">
+			<div className="flex items-center gap-1.5 md:gap-4">
+				{onTogglePreview && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={onTogglePreview}
+						aria-pressed={isPreview}
+						aria-label={
+							isPreview ? t("studio.exitPreview") : t("studio.preview")
+						}
+						title={isPreview ? t("studio.exitPreview") : t("studio.preview")}
+						className={cn(
+							"rounded-full cursor-pointer transition-colors",
+							isPreview
+								? "bg-action text-action-text hover-safe:bg-action-hover hover-safe:text-action-text"
+								: "text-muted-foreground hover-safe:bg-muted hover-safe:text-action",
+						)}
+					>
+						<Eye className="size-5 md:size-4" aria-hidden="true" />
+					</Button>
+				)}
+
 				<UndoRedoControls
 					canUndo={canUndo}
 					canRedo={canRedo}
@@ -121,7 +148,7 @@ export function DraftEditorHeader({
 						!isDirty
 					}
 					size="sm"
-					className="w-24 rounded-full"
+					className="px-3 min-w-[64px] md:w-24 rounded-full"
 					type="button"
 				>
 					{status === "saving" ? (
