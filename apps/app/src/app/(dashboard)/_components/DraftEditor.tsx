@@ -2,7 +2,7 @@
 
 import type { Draft, Note, Template } from "@sitecue/shared";
 import { APP_LIMITS, extractTags } from "@sitecue/shared";
-import { ArrowLeft, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, PanelRight } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
@@ -17,6 +17,7 @@ import {
 	StudioEditor,
 	type StudioEditorHandle,
 } from "@/components/editor/StudioEditor";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { Button } from "@/components/ui/button";
 import {
 	Drawer,
@@ -93,6 +94,9 @@ export default function DraftEditor({
 	const supabase = createClient();
 	const editorRef = useRef<StudioEditorHandle>(null);
 	const mobileEditorRef = useRef<StudioEditorHandle>(null);
+	const previewRef = useRef<HTMLDivElement>(null);
+	const mobilePreviewRef = useRef<HTMLDivElement>(null);
+	const [isPreview, setIsPreview] = useState(false);
 
 	const initialTab = searchParams.get("tab");
 	const initialPane: "outline" | "review" | "materials" =
@@ -105,8 +109,30 @@ export default function DraftEditor({
 	const [isPanelOpen, setIsPanelOpen] = useState(false);
 
 	const handleSelectHeading = (item: HeadingItem) => {
-		editorRef.current?.scrollToPos(item.pos);
-		mobileEditorRef.current?.scrollToPos(item.pos);
+		const performScroll = () => {
+			if (isPreview) {
+				const container = isLargeDesktop
+					? previewRef.current
+					: mobilePreviewRef.current;
+				const headingsInDom = container?.querySelectorAll(
+					'[data-outline-heading="true"]',
+				);
+				const target = headingsInDom?.[item.index];
+				if (target && typeof target.scrollIntoView === "function") {
+					target.scrollIntoView({ behavior: "smooth", block: "start" });
+				}
+			} else {
+				editorRef.current?.scrollToPos(item.pos);
+				mobileEditorRef.current?.scrollToPos(item.pos);
+			}
+		};
+
+		if (!isDesktop) {
+			setIsMobileDrawerOpen(false);
+			requestAnimationFrame(performScroll);
+		} else {
+			performScroll();
+		}
 	};
 
 	const togglePanel = () => {
@@ -417,7 +443,9 @@ export default function DraftEditor({
 		const activeEditor = isLargeDesktop
 			? editorRef.current
 			: mobileEditorRef.current;
-		const insertedContent = activeEditor?.insertAtCursor(noteContent);
+		const insertedContent = activeEditor?.insertAtCursor(noteContent, {
+			shouldFocus: !isPreview,
+		});
 		const nextContent =
 			insertedContent !== null && insertedContent !== undefined
 				? insertedContent
@@ -653,6 +681,102 @@ export default function DraftEditor({
 		}
 	};
 
+	const handleTogglePreview = () => {
+		setIsPreview((prev) => !prev);
+	};
+
+	const renderTitleArea = () => {
+		if (isPreview) {
+			const hasTitle = title.trim().length > 0;
+			const hasZennSlug =
+				activeTemplate?.name === "Zenn" && slug.trim().length > 0;
+			if (!hasTitle && !hasZennSlug) return null;
+			return (
+				<div className="flex flex-col gap-4">
+					<div className="grid gap-4">
+						{hasTitle && (
+							<div className="flex items-start gap-2 group/title">
+								<h1 className="w-full text-3xl md:text-4xl font-extrabold leading-tight break-words text-action">
+									{title}
+								</h1>
+								<InlineCopyButton
+									text={title}
+									className="mt-2 opacity-100 md:opacity-0 md:group-hover/title:opacity-100 transition-opacity"
+								/>
+							</div>
+						)}
+						{hasZennSlug && (
+							<div className="flex items-center gap-2 text-sm text-neutral-400 group/slug">
+								<span>slug:</span>
+								<span className="flex-1 font-mono truncate">{slug}</span>
+								<InlineCopyButton
+									text={slug}
+									className="opacity-100 md:opacity-0 md:group-hover/slug:opacity-100 transition-opacity"
+								/>
+							</div>
+						)}
+					</div>
+				</div>
+			);
+		}
+
+		return (
+			<div className="flex flex-col gap-4">
+				<div className="grid gap-4">
+					<div className="flex items-start gap-2 group/title">
+						<TextareaAutosize
+							placeholder={
+								activeTemplate?.name === "Zenn"
+									? t("studio.enterArticleTitle")
+									: t("studio.titleOptional")
+							}
+							value={title}
+							onChange={(e) => setTitle(e.target.value)}
+							className="w-full bg-transparent text-3xl md:text-4xl font-extrabold placeholder:text-neutral-300 focus:outline-none resize-none leading-tight"
+						/>
+						<InlineCopyButton
+							text={title}
+							className="mt-2 opacity-100 md:opacity-0 md:group-hover/title:opacity-100 transition-opacity"
+						/>
+					</div>
+					{activeTemplate?.name === "Zenn" && (
+						<div className="flex items-center gap-2 text-sm text-neutral-400 group/slug">
+							<span>slug:</span>
+							<input
+								type="text"
+								placeholder="example-article-slug"
+								value={slug}
+								onChange={(e) => setSlug(e.target.value)}
+								className="flex-1 bg-transparent font-mono focus:outline-none"
+							/>
+							<InlineCopyButton
+								text={slug}
+								className="opacity-100 md:opacity-0 md:group-hover/slug:opacity-100 transition-opacity"
+							/>
+						</div>
+					)}
+				</div>
+			</div>
+		);
+	};
+
+	const renderPreviewContainer = (
+		ref: React.RefObject<HTMLDivElement | null>,
+	) => (
+		<div
+			ref={ref}
+			className="min-h-[200px] rounded-xl bg-base-surface/30 border border-base-border/50 p-4 md:p-6"
+		>
+			{content.trim() ? (
+				<MarkdownRenderer content={content} />
+			) : (
+				<p className="text-sm text-muted-foreground italic">
+					{t("studio.nothingToPreview")}
+				</p>
+			)}
+		</div>
+	);
+
 	return (
 		<div className="flex-1 h-full w-full flex flex-col min-h-0 relative">
 			{/* PC Layout (1024px+): useMediaQuery + CSS helper guard */}
@@ -692,80 +816,50 @@ export default function DraftEditor({
 							updatedAt={
 								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
 							}
+							isPreview={isPreview}
+							onTogglePreview={handleTogglePreview}
 						/>
 
 						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
 							<div className="relative max-w-4xl mx-auto w-full flex flex-col gap-8">
 								{/* Metadata & Title Area */}
-								<div className="flex flex-col gap-4">
-									<div className="grid gap-4">
-										<div className="flex items-start gap-2 group/title">
-											<TextareaAutosize
-												placeholder={
-													activeTemplate?.name === "Zenn"
-														? t("studio.enterArticleTitle")
-														: t("studio.titleOptional")
-												}
-												value={title}
-												onChange={(e) => setTitle(e.target.value)}
-												className="w-full bg-transparent text-3xl md:text-4xl font-extrabold placeholder:text-neutral-300 focus:outline-none resize-none leading-tight"
-											/>
-											<InlineCopyButton
-												text={title}
-												className="mt-2 opacity-100 md:opacity-0 md:group-hover/title:opacity-100 transition-opacity"
-											/>
-										</div>
-										{activeTemplate?.name === "Zenn" && (
-											<div className="flex items-center gap-2 text-sm text-neutral-400 group/slug">
-												<span>slug:</span>
-												<input
-													type="text"
-													placeholder="example-article-slug"
-													value={slug}
-													onChange={(e) => setSlug(e.target.value)}
-													className="flex-1 bg-transparent font-mono focus:outline-none"
-												/>
-												<InlineCopyButton
-													text={slug}
-													className="opacity-100 md:opacity-0 md:group-hover/slug:opacity-100 transition-opacity"
-												/>
-											</div>
-										)}
-									</div>
-								</div>
+								{renderTitleArea()}
 
 								{/* Editor Area */}
 								<div className="relative w-full pb-32">
-									<div className="absolute top-4 right-4 z-10">
-										<InlineCopyButton
-											text={content}
-											className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
-										/>
-									</div>
-									<Suspense
-										fallback={
-											<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-										}
-									>
-										<SWRBoundary
-											data={draftId ? activeDraft : activeTemplate || content}
-											isLoading={!!draftId && isDraftLoading && !activeDraft}
+									<div className={cn(isPreview && "hidden")}>
+										<div className="absolute top-4 right-4 z-10">
+											<InlineCopyButton
+												text={content}
+												className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
+											/>
+										</div>
+										<Suspense
 											fallback={
 												<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
 											}
 										>
-											{() => (
-												<StudioEditor
-													ref={editorRef}
-													value={content}
-													onChange={(val) => setContent(val)}
-													placeholder={t("studio.writeThoughts")}
-													isDirty={isDirty}
-													onGenerateHint={handleGenerateHint}
-												/>
-											)}
-										</SWRBoundary>
-									</Suspense>
+											<SWRBoundary
+												data={draftId ? activeDraft : activeTemplate || content}
+												isLoading={!!draftId && isDraftLoading && !activeDraft}
+												fallback={
+													<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
+												}
+											>
+												{() => (
+													<StudioEditor
+														ref={editorRef}
+														value={content}
+														onChange={(val) => setContent(val)}
+														placeholder={t("studio.writeThoughts")}
+														isDirty={isDirty}
+														onGenerateHint={handleGenerateHint}
+													/>
+												)}
+											</SWRBoundary>
+										</Suspense>
+									</div>
+									{isPreview && renderPreviewContainer(previewRef)}
 									<div className="flex justify-between items-center pt-2 text-[10px] font-mono font-bold text-neutral-400">
 										<span className="text-sm font-medium text-neutral-500 uppercase tracking-widest">
 											{activeTemplate
@@ -908,80 +1002,50 @@ export default function DraftEditor({
 							updatedAt={
 								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
 							}
+							isPreview={isPreview}
+							onTogglePreview={handleTogglePreview}
 						/>
 
 						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
 							<div className="relative max-w-4xl mx-auto w-full flex flex-col gap-8">
 								{/* Metadata & Title Area */}
-								<div className="flex flex-col gap-4">
-									<div className="grid gap-4">
-										<div className="flex items-start gap-2 group/title">
-											<TextareaAutosize
-												placeholder={
-													activeTemplate?.name === "Zenn"
-														? t("studio.enterArticleTitle")
-														: t("studio.titleOptional")
-												}
-												value={title}
-												onChange={(e) => setTitle(e.target.value)}
-												className="w-full bg-transparent text-3xl md:text-4xl font-extrabold placeholder:text-neutral-300 focus:outline-none resize-none leading-tight"
-											/>
-											<InlineCopyButton
-												text={title}
-												className="mt-2 opacity-100 md:opacity-0 md:group-hover/title:opacity-100 transition-opacity"
-											/>
-										</div>
-										{activeTemplate?.name === "Zenn" && (
-											<div className="flex items-center gap-2 text-sm text-neutral-400 group/slug">
-												<span>slug:</span>
-												<input
-													type="text"
-													placeholder="example-article-slug"
-													value={slug}
-													onChange={(e) => setSlug(e.target.value)}
-													className="flex-1 bg-transparent font-mono focus:outline-none"
-												/>
-												<InlineCopyButton
-													text={slug}
-													className="opacity-100 md:opacity-0 md:group-hover/slug:opacity-100 transition-opacity"
-												/>
-											</div>
-										)}
-									</div>
-								</div>
+								{renderTitleArea()}
 
 								{/* Editor Area */}
 								<div className="relative w-full pb-32">
-									<div className="absolute top-4 right-4 z-10">
-										<InlineCopyButton
-											text={content}
-											className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
-										/>
-									</div>
-									<Suspense
-										fallback={
-											<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-										}
-									>
-										<SWRBoundary
-											data={draftId ? activeDraft : activeTemplate || content}
-											isLoading={!!draftId && isDraftLoading && !activeDraft}
+									<div className={cn(isPreview && "hidden")}>
+										<div className="absolute top-4 right-4 z-10">
+											<InlineCopyButton
+												text={content}
+												className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
+											/>
+										</div>
+										<Suspense
 											fallback={
 												<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
 											}
 										>
-											{() => (
-												<StudioEditor
-													ref={mobileEditorRef}
-													value={content}
-													onChange={(val) => setContent(val)}
-													placeholder="Write down your thoughts..."
-													isDirty={isDirty}
-													onGenerateHint={handleGenerateHint}
-												/>
-											)}
-										</SWRBoundary>
-									</Suspense>
+											<SWRBoundary
+												data={draftId ? activeDraft : activeTemplate || content}
+												isLoading={!!draftId && isDraftLoading && !activeDraft}
+												fallback={
+													<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
+												}
+											>
+												{() => (
+													<StudioEditor
+														ref={mobileEditorRef}
+														value={content}
+														onChange={(val) => setContent(val)}
+														placeholder="Write down your thoughts..."
+														isDirty={isDirty}
+														onGenerateHint={handleGenerateHint}
+													/>
+												)}
+											</SWRBoundary>
+										</Suspense>
+									</div>
+									{isPreview && renderPreviewContainer(mobilePreviewRef)}
 									<div className="flex justify-between items-center pt-2 text-[10px] font-mono font-bold text-neutral-400">
 										<span className="text-sm font-medium text-neutral-500 uppercase tracking-widest">
 											{activeTemplate
@@ -1136,10 +1200,8 @@ export default function DraftEditor({
 									type="button"
 									className="flex h-14 items-center justify-center gap-2 rounded-full bg-action px-6 text-action-text shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
 								>
-									<Sparkles className="h-5 w-5" aria-hidden="true" />
-									<span className="text-sm font-bold">
-										{t("studio.notesAndAi")}
-									</span>
+									<PanelRight className="h-5 w-5" aria-hidden="true" />
+									<span className="text-sm font-bold">{t("studio.panel")}</span>
 								</button>
 							</DrawerTrigger>
 							<DrawerContent className="!mt-0 !h-[100dvh] !max-h-none rounded-t-2xl rounded-b-none p-0 flex flex-col overflow-hidden bg-base-bg border-none">

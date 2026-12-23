@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Note } from "../types";
 import { RightPaneDetail } from "./RightPaneDetail";
@@ -275,5 +276,159 @@ describe("RightPaneDetail - In-Note Word Search", () => {
 		fireEvent.click(clearBtn);
 		expect(searchInput).toHaveValue("");
 		expect(screen.queryByText("1/3")).not.toBeInTheDocument();
+	});
+});
+
+describe("RightPaneDetail - Outline Popover", () => {
+	it("見出しを含むノートでOutlineボタンが表示され、見出し0件のノートでは非表示であること", () => {
+		const noteWithHeadings = {
+			id: "note-headings-1",
+			created_at: "2026-07-28T00:00:00Z",
+			updated_at: "2026-07-28T00:00:00Z",
+			content: "# Heading A\n\n## Heading B",
+			note_type: "info",
+			scope: "inbox",
+			url_pattern: "",
+			is_resolved: false,
+			is_pinned: false,
+			is_favorite: false,
+		} as Note;
+
+		const { rerender } = render(<RightPaneDetail note={noteWithHeadings} />);
+		expect(screen.getByRole("button", { name: "Outline" })).toBeInTheDocument();
+
+		const noteWithoutHeadings = {
+			...noteWithHeadings,
+			id: "note-no-headings-1",
+			content: "Plain paragraph without headings",
+		} as Note;
+
+		rerender(<RightPaneDetail note={noteWithoutHeadings} />);
+		expect(
+			screen.queryByRole("button", { name: "Outline" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("StrictMode下でもPC(1024px+)で複数見出し（偶数・奇数インデックス）へ正確にジャンプしPopoverが開いたまま維持され、モバイル(<1024px)では自動で閉じること", async () => {
+		const originalMatchMedia = window.matchMedia;
+		const noteWithHeadings = {
+			id: "note-outline-jump-1",
+			created_at: "2026-07-28T00:00:00Z",
+			updated_at: "2026-07-28T00:00:00Z",
+			content:
+				"# First Section\n\nBody\n\n## Second Section\n\nMore\n\n### Third Section",
+			note_type: "info",
+			scope: "inbox",
+			url_pattern: "",
+			is_resolved: false,
+			is_pinned: false,
+			is_favorite: false,
+		} as Note;
+
+		// 1. PC (1024px+)
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("1024px"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			const { unmount } = render(
+				<StrictMode>
+					<RightPaneDetail note={noteWithHeadings} />
+				</StrictMode>,
+			);
+			const outlineBtn = screen.getByRole("button", { name: "Outline" });
+			fireEvent.click(outlineBtn);
+
+			const firstHeadingEl = screen.getByRole("heading", {
+				name: "First Section",
+			});
+			const secondHeadingEl = screen.getByRole("heading", {
+				name: "Second Section",
+			});
+			const thirdHeadingEl = screen.getByRole("heading", {
+				name: "Third Section",
+			});
+			const firstScrollMock = vi.fn();
+			const secondScrollMock = vi.fn();
+			const thirdScrollMock = vi.fn();
+			firstHeadingEl.scrollIntoView = firstScrollMock;
+			secondHeadingEl.scrollIntoView = secondScrollMock;
+			thirdHeadingEl.scrollIntoView = thirdScrollMock;
+
+			// index 0 (偶数)
+			fireEvent.click(
+				await screen.findByRole("button", { name: /First Section/ }),
+			);
+			expect(firstScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+			expect(outlineBtn).toHaveAttribute("aria-expanded", "true");
+
+			// index 1 (奇数)
+			fireEvent.click(screen.getByRole("button", { name: /Second Section/ }));
+			expect(secondScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+			expect(outlineBtn).toHaveAttribute("aria-expanded", "true");
+
+			// index 2 (偶数)
+			fireEvent.click(screen.getByRole("button", { name: /Third Section/ }));
+			expect(thirdScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+			expect(outlineBtn).toHaveAttribute("aria-expanded", "true");
+			unmount();
+
+			// 2. Mobile (<1024px)
+			window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+				matches: false,
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			}));
+
+			render(
+				<StrictMode>
+					<RightPaneDetail note={noteWithHeadings} />
+				</StrictMode>,
+			);
+			const mobileOutlineBtn = screen.getByRole("button", { name: "Outline" });
+			fireEvent.click(mobileOutlineBtn);
+
+			const mobileHeadingItemBtn = await screen.findByRole("button", {
+				name: /Second Section/,
+			});
+			const mobileHeadingEl = screen.getByRole("heading", {
+				name: "Second Section",
+			});
+			const mobileScrollMock = vi.fn();
+			mobileHeadingEl.scrollIntoView = mobileScrollMock;
+
+			fireEvent.click(mobileHeadingItemBtn);
+
+			expect(mobileScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+			await waitFor(() => {
+				expect(mobileOutlineBtn).toHaveAttribute("aria-expanded", "false");
+			});
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
 	});
 });

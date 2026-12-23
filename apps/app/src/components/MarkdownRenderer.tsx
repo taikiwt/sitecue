@@ -260,6 +260,15 @@ export default function MarkdownRenderer({
 		);
 	};
 
+	const renderHeading = (
+		Tag: "h1" | "h2" | "h3" | "h4",
+		children: React.ReactNode,
+	) => (
+		<Tag data-outline-heading="true" className="scroll-mt-4">
+			{withHighlight(children)}
+		</Tag>
+	);
+
 	const renderedMarkdown = (
 		<ReactMarkdown
 			remarkPlugins={[remarkGfm, remarkBreaks]}
@@ -267,10 +276,10 @@ export default function MarkdownRenderer({
 			components={{
 				p: ({ children }) => <p>{withHighlight(children)}</p>,
 				li: ({ children }) => <li>{withHighlight(children)}</li>,
-				h1: ({ children }) => <h1>{withHighlight(children)}</h1>,
-				h2: ({ children }) => <h2>{withHighlight(children)}</h2>,
-				h3: ({ children }) => <h3>{withHighlight(children)}</h3>,
-				h4: ({ children }) => <h4>{withHighlight(children)}</h4>,
+				h1: ({ children }) => renderHeading("h1", children),
+				h2: ({ children }) => renderHeading("h2", children),
+				h3: ({ children }) => renderHeading("h3", children),
+				h4: ({ children }) => renderHeading("h4", children),
 				h5: ({ children }) => <h5>{withHighlight(children)}</h5>,
 				h6: ({ children }) => <h6>{withHighlight(children)}</h6>,
 				blockquote: ({ children }) => (

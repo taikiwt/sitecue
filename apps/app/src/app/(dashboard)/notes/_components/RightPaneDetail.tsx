@@ -11,6 +11,7 @@ import {
 	ChevronUp,
 	ClipboardCopy,
 	Copy,
+	ListTree,
 	MoreHorizontal,
 	MousePointerClick,
 	Pencil,
@@ -21,7 +22,14 @@ import {
 	X,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
+import {
+	memo,
+	useDeferredValue,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { NotesEditor } from "@/components/editor/NotesEditor";
@@ -49,6 +57,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useDeleteDiary, useFetchDiaries } from "@/hooks/useDiariesQuery";
 import { useDeleteDraft } from "@/hooks/useDraftsQuery";
 import {
@@ -61,6 +70,7 @@ import {
 	formatLongDateTime,
 	toIntlLocale,
 } from "@/lib/dateFormat";
+import { type HeadingItem, parseHeadings } from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
 import { useUserStore } from "@/store/useUserStore";
@@ -105,7 +115,9 @@ export function RightPaneDetail({
 	const [isEditing, setIsEditing] = useState(false);
 	const editorContainerRef = useRef<HTMLDivElement>(null);
 	const scrollContainerRef = useRef<HTMLDivElement>(null);
+	const diaryScrollContainerRef = useRef<HTMLDivElement>(null);
 	const savedScrollTopRef = useRef<number>(0);
+	const isLargeDesktop = useMediaQuery("(min-width: 1024px)");
 
 	const [editContent, setEditContent] = useState("");
 	const [isSaving, setIsSaving] = useState(false);
@@ -135,6 +147,7 @@ export function RightPaneDetail({
 		"note" | "draft" | "diary" | null
 	>(null);
 	const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+	const [isOutlineOpen, setIsOutlineOpen] = useState(false);
 	const [editUrl, setEditUrl] = useState(note?.url_pattern || "");
 	const [editScope, setEditScope] = useState<Note["scope"]>(
 		note?.scope || "inbox",
@@ -150,6 +163,12 @@ export function RightPaneDetail({
 				? note.content
 				: draft?.content || "";
 	const deferredContent = useDeferredValue(content);
+	const activeMarkdownContent =
+		currentView === "diaries" && diary ? diary.content : content;
+	const headings = useMemo(
+		() => parseHeadings(activeMarkdownContent),
+		[activeMarkdownContent],
+	);
 
 	// 未保存変更フラグの算出
 	const isDirty = isEditing && editContent !== (note?.content || "");
@@ -256,6 +275,7 @@ export function RightPaneDetail({
 			setInNoteQuery("");
 			setActiveMatchIndex(0);
 			setTotalMatches(0);
+			setIsOutlineOpen(false);
 		}
 	}, [activeItemId, isEditing]);
 
@@ -290,6 +310,88 @@ export function RightPaneDetail({
 			</div>
 		);
 	}
+
+	const handleSelectHeading = (item: HeadingItem) => {
+		const container =
+			currentView === "diaries" && diary
+				? diaryScrollContainerRef.current
+				: scrollContainerRef.current;
+		const headingsInDom = container?.querySelectorAll(
+			'[data-outline-heading="true"]',
+		);
+		const target = headingsInDom?.[item.index];
+		if (target && typeof target.scrollIntoView === "function") {
+			target.scrollIntoView({ behavior: "smooth", block: "start" });
+		}
+		if (!isLargeDesktop) {
+			setIsOutlineOpen(false);
+		}
+	};
+
+	const showOutlineButton = headings.length > 0 && !isEditing && !isNewNote;
+	const outlinePopover = showOutlineButton ? (
+		<Popover open={isOutlineOpen} onOpenChange={setIsOutlineOpen}>
+			<PopoverTrigger
+				render={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label={t("notes.outline")}
+						aria-expanded={isOutlineOpen}
+						title={t("notes.outline")}
+						className={cn(
+							"rounded-full cursor-pointer transition-colors",
+							isOutlineOpen
+								? "bg-action text-action-text hover-safe:bg-action-hover hover-safe:text-action-text"
+								: "text-muted-foreground hover-safe:bg-muted hover-safe:text-action",
+						)}
+					>
+						<ListTree className="size-5 md:size-4" aria-hidden="true" />
+					</Button>
+				}
+			/>
+			<PopoverContent align="end" className="w-64 p-2">
+				<div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest px-2 pb-1.5 mb-1 border-b border-base-border/60">
+					{t("notes.outline")}
+				</div>
+				<div className="max-h-72 overflow-y-auto">
+					<nav
+						aria-label={t("notes.outline")}
+						className="flex flex-col gap-1 w-full min-w-0"
+					>
+						{headings.map((h) => {
+							const indentClass =
+								h.level === 1
+									? "pl-2 font-bold text-neutral-800 text-xs"
+									: h.level === 2
+										? "pl-5 font-semibold text-neutral-700 text-xs"
+										: h.level === 3
+											? "pl-8 text-neutral-600 text-[11px]"
+											: "pl-11 text-neutral-500 text-[11px]";
+
+							return (
+								<button
+									key={h.id}
+									type="button"
+									onClick={() => handleSelectHeading(h)}
+									className={cn(
+										"group flex items-center justify-between w-full py-1.5 pr-2 rounded-lg text-left hover:bg-base-surface hover:text-action transition-colors cursor-pointer select-none min-w-0",
+										indentClass,
+									)}
+								>
+									<span className="truncate flex-1 pr-2">{h.text}</span>
+									<span className="text-[10px] font-mono text-neutral-300 group-hover:text-action/50 shrink-0 uppercase">
+										H{h.level}
+									</span>
+								</button>
+							);
+						})}
+					</nav>
+				</div>
+			</PopoverContent>
+		</Popover>
+	) : null;
 
 	const handleDeleteNote = async () => {
 		if (!note) return;
@@ -516,6 +618,7 @@ export function RightPaneDetail({
 						{inNoteSearchBar}
 					</div>
 					<div className="flex items-center gap-2 shrink-0 ml-auto lg:ml-0">
+						{outlinePopover}
 						{/* PCサイズ（1024px以上）: HoverRevealButton をパージし、テキスト常時露出カプセルボタンへ */}
 						<div className="hidden lg:block">
 							<Button
@@ -589,7 +692,10 @@ export function RightPaneDetail({
 				</div>
 
 				{/* Content */}
-				<div className="flex-1 overflow-y-auto overscroll-y-contain p-8 prose max-w-none">
+				<div
+					ref={diaryScrollContainerRef}
+					className="flex-1 overflow-y-auto overscroll-y-contain p-8 prose max-w-none"
+				>
 					<MemoizedDetailMarkdown
 						content={diary.content}
 						searchQuery={inNoteQuery}
@@ -808,6 +914,7 @@ export function RightPaneDetail({
 					<div className="flex items-center gap-2 shrink-0 ml-auto lg:ml-0">
 						{note && !isEditing && (
 							<>
+								{outlinePopover}
 								{/* PCサイズ（1024px以上）: 常時テキスト露出カプセルボタン */}
 								<div className="hidden lg:block">
 									<Button
@@ -924,6 +1031,7 @@ export function RightPaneDetail({
 
 						{!note && draft && (
 							<>
+								{outlinePopover}
 								{/* PCサイズ（1024px以上）: HoverRevealButton をパージし、テキスト常時露出カプセルボタンへ */}
 								<div className="hidden lg:block">
 									<Button
