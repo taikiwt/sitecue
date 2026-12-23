@@ -431,4 +431,78 @@ describe("RightPaneDetail - Outline Popover", () => {
 			window.matchMedia = originalMatchMedia;
 		}
 	});
+
+	it("リスト項目内のコードブロック直後にあるH4見出しも目次に表示され、正確な見出し要素へジャンプできること", async () => {
+		const originalMatchMedia = window.matchMedia;
+		window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+			matches: query.includes("1024px"),
+			media: query,
+			onchange: null,
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+
+		try {
+			const fence = `${"`"}${"`"}${"`"}`;
+			const noteWithListCodeFence = {
+				id: "note-list-fence-1",
+				created_at: "2026-07-28T00:00:00Z",
+				updated_at: "2026-07-28T00:00:00Z",
+				content: [
+					"#### LocalSend",
+					"- firewalld 例",
+					`  - ${fence}bash`,
+					"    sudo firewall-cmd --reload",
+					`    ${fence}`,
+					"",
+					"#### Ghostty",
+					"端末設定",
+					"",
+					"#### Chrome or Brave",
+					"ブラウザ設定",
+				].join("\n"),
+				note_type: "info",
+				scope: "inbox",
+				url_pattern: "",
+				is_resolved: false,
+				is_pinned: false,
+				is_favorite: false,
+			} as Note;
+
+			render(
+				<StrictMode>
+					<RightPaneDetail note={noteWithListCodeFence} />
+				</StrictMode>,
+			);
+
+			const outlineBtn = screen.getByRole("button", { name: "Outline" });
+			fireEvent.click(outlineBtn);
+
+			const ghosttyHeading = screen.getByRole("heading", { name: "Ghostty" });
+			const chromeHeading = screen.getByRole("heading", {
+				name: "Chrome or Brave",
+			});
+			const ghosttyScrollMock = vi.fn();
+			const chromeScrollMock = vi.fn();
+			ghosttyHeading.scrollIntoView = ghosttyScrollMock;
+			chromeHeading.scrollIntoView = chromeScrollMock;
+
+			fireEvent.click(await screen.findByRole("button", { name: /Ghostty/ }));
+			expect(ghosttyScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+
+			fireEvent.click(screen.getByRole("button", { name: /Chrome or Brave/ }));
+			expect(chromeScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
 });
