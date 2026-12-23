@@ -4,11 +4,13 @@ import { keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useEffect, useMemo, useRef } from "react";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { cn } from "@/lib/utils";
 import { type EditorProps, editorExtensions } from "./EditorBase";
 import { sitecueTheme } from "./sitecueTheme";
 
 interface NotesEditorProps extends EditorProps {
 	onSave?: () => void;
+	maxHeightClassName?: string;
 }
 
 // basicSetup のオブジェクトをコンポーネントの外に出し、参照を完全に固定する
@@ -23,6 +25,7 @@ export const NotesEditor = ({
 	placeholder,
 	isDirty = false,
 	onSave,
+	maxHeightClassName = "max-h-[45vh]",
 }: NotesEditorProps) => {
 	useUnsavedChanges(isDirty);
 
@@ -53,7 +56,12 @@ export const NotesEditor = ({
 	);
 
 	return (
-		<div className="w-full rounded-xl bg-base-surface/50 focus-within:bg-base-bg focus-within:shadow-sm border border-transparent focus-within:border-base-border transition-all duration-200 p-2 md:p-6">
+		<div
+			className={cn(
+				"w-full overflow-y-auto overscroll-y-contain rounded-xl bg-base-surface/50 focus-within:bg-base-bg focus-within:shadow-sm border border-transparent focus-within:border-base-border transition-all duration-200 p-2 md:p-6",
+				maxHeightClassName,
+			)}
+		>
 			<CodeMirror
 				value={value}
 				onChange={onChange}

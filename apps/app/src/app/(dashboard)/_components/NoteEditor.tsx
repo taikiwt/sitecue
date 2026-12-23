@@ -112,13 +112,14 @@ export default function NoteEditor({ onSubmit }: NoteEditorProps) {
 					onChange={(val) => setContent(val)}
 					placeholder={t("studio.writeThoughts")}
 					isDirty={content.length > 0}
+					maxHeightClassName="max-h-48 md:max-h-56"
 				/>
 				<button
 					type="button"
 					onClick={() => handleSave()}
 					disabled={!content.trim() || isSaving || isOverLimit}
 					aria-label={t("capture.saveNote")}
-					className="absolute right-2 bottom-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-text shadow-lg transition-all hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
+					className="absolute right-3 bottom-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-text shadow-lg transition-all hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
 				>
 					<Send aria-hidden="true" className="h-4 w-4" />
 				</button>

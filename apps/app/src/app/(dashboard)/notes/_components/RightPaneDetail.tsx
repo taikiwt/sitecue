@@ -21,7 +21,7 @@ import {
 	X,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { NotesEditor } from "@/components/editor/NotesEditor";
@@ -65,6 +65,8 @@ import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
 import { useUserStore } from "@/store/useUserStore";
 import type { Draft, Note } from "../types";
+
+const MemoizedDetailMarkdown = memo(MarkdownRenderer);
 
 type Props = {
 	note?: Note;
@@ -587,8 +589,8 @@ export function RightPaneDetail({
 				</div>
 
 				{/* Content */}
-				<div className="flex-1 overflow-y-auto p-8 prose max-w-none">
-					<MarkdownRenderer
+				<div className="flex-1 overflow-y-auto overscroll-y-contain p-8 prose max-w-none">
+					<MemoizedDetailMarkdown
 						content={diary.content}
 						searchQuery={inNoteQuery}
 						activeMatchIndex={activeMatchIndex}
@@ -1056,7 +1058,10 @@ export function RightPaneDetail({
 			</div>
 
 			{/* 2. Content Area (Scrollable) */}
-			<div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+			<div
+				ref={scrollContainerRef}
+				className="flex-1 overflow-y-auto overscroll-y-contain"
+			>
 				<div className="px-4 py-8 md:px-12 mx-auto w-full">
 					{!note && draft?.title && (
 						<div className="mb-8 flex flex-col gap-2">
@@ -1285,7 +1290,7 @@ export function RightPaneDetail({
 											)}
 										</div>
 										<div className="min-h-50 rounded-2xl">
-											<MarkdownRenderer
+											<MemoizedDetailMarkdown
 												content={content}
 												searchQuery={inNoteQuery}
 												activeMatchIndex={activeMatchIndex}

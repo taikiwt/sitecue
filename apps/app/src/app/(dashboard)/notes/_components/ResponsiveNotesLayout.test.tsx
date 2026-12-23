@@ -72,4 +72,20 @@ describe("ResponsiveNotesLayout - Mobile Animation & PopState Integration", () =
 		expect(mobileStack).toHaveClass("duration-300");
 		expect(mobileStack).not.toHaveClass("duration-0");
 	});
+
+	it("モバイル詳細スタック内のコンテンツラッパーが二重スクロールにならず overflow-hidden と min-h-0 を持つこと", () => {
+		mockMediaQueryMatches = false; // モバイル画面
+		render(
+			<ResponsiveNotesLayout
+				middleNode={<div data-testid="middle">Middle</div>}
+				rightNode={<div data-testid="right">Right</div>}
+				selectedDraftId="draft-123"
+				selectedNoteId={null}
+			/>,
+		);
+		const rightContent = screen.getByTestId("right");
+		const wrapper = rightContent.parentElement;
+		expect(wrapper).toHaveClass("flex-1", "min-h-0", "overflow-hidden");
+		expect(wrapper).not.toHaveClass("overflow-y-auto");
+	});
 });
