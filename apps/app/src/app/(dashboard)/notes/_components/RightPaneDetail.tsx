@@ -70,7 +70,11 @@ import {
 	formatLongDateTime,
 	toIntlLocale,
 } from "@/lib/dateFormat";
-import { type HeadingItem, parseHeadings } from "@/lib/markdownHeadings";
+import {
+	findOutlineHeadingElement,
+	type HeadingItem,
+	parseHeadings,
+} from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
 import { useUserStore } from "@/store/useUserStore";
@@ -316,10 +320,7 @@ export function RightPaneDetail({
 			currentView === "diaries" && diary
 				? diaryScrollContainerRef.current
 				: scrollContainerRef.current;
-		const headingsInDom = container?.querySelectorAll(
-			'[data-outline-heading="true"]',
-		);
-		const target = headingsInDom?.[item.index];
+		const target = findOutlineHeadingElement(container, item, headings);
 		if (target && typeof target.scrollIntoView === "function") {
 			target.scrollIntoView({ behavior: "smooth", block: "start" });
 		}

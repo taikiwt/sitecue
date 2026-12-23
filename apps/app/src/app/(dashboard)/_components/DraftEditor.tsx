@@ -40,6 +40,10 @@ import {
 import { useDeleteNotes, useUpsertNotes } from "@/hooks/useNotesQuery";
 import { useStudioAI } from "@/hooks/useStudioAI";
 import { useFetchTemplates } from "@/hooks/useTemplatesQuery";
+import {
+	findOutlineHeadingElement,
+	parseHeadings,
+} from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
 import { useLayoutStore } from "@/store/useLayoutStore";
@@ -114,10 +118,11 @@ export default function DraftEditor({
 				const container = isLargeDesktop
 					? previewRef.current
 					: mobilePreviewRef.current;
-				const headingsInDom = container?.querySelectorAll(
-					'[data-outline-heading="true"]',
+				const target = findOutlineHeadingElement(
+					container,
+					item,
+					parseHeadings(content),
 				);
-				const target = headingsInDom?.[item.index];
 				if (target && typeof target.scrollIntoView === "function") {
 					target.scrollIntoView({ behavior: "smooth", block: "start" });
 				}
