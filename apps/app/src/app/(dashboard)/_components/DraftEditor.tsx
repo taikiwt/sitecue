@@ -381,7 +381,7 @@ export default function DraftEditor({
 				is_pinned: false,
 				is_resolved: false,
 				sort_order: reviewNotes.length,
-				tags: null,
+				tags: extractTags(content),
 				deleted_at: null,
 			};
 			setReviewNotes((prev) => [tempNote, ...prev]);
@@ -394,7 +394,11 @@ export default function DraftEditor({
 
 	const handleUpdateNote = (id: string, newContent: string) => {
 		setReviewNotes((prev) =>
-			prev.map((n) => (n.id === id ? { ...n, content: newContent } : n)),
+			prev.map((n) =>
+				n.id === id
+					? { ...n, content: newContent, tags: extractTags(newContent) }
+					: n,
+			),
 		);
 		setHasUnsavedNotesChanges(true);
 	};
@@ -601,6 +605,7 @@ export default function DraftEditor({
 						is_favorite: n.is_favorite || false,
 						is_pinned: n.is_pinned || false,
 						is_resolved: n.is_resolved || false,
+						tags: extractTags(n.content),
 					}));
 
 					if (notesToUpsert.length > 0) {
@@ -890,7 +895,7 @@ export default function DraftEditor({
 						className="flex h-full flex-col overflow-hidden bg-base-surface border-l border-base-border"
 						defaultSize="35%"
 						maxSize="50%"
-						minSize="20%"
+						minSize="360px"
 					>
 						<header className="border-b border-base-border p-2">
 							<div className="flex rounded-full bg-base-surface p-1">
@@ -944,6 +949,8 @@ export default function DraftEditor({
 								<StudioReviewPane
 									reviewNotes={reviewNotes}
 									isLoadingReview={isLoadingReview}
+									draftTitle={title}
+									draftContent={content}
 									onAddNote={handleAddNote}
 									onUpdateNote={handleUpdateNote}
 									onUpdateNoteType={handleUpdateNoteType}
@@ -1161,6 +1168,8 @@ export default function DraftEditor({
 									<StudioReviewPane
 										reviewNotes={reviewNotes}
 										isLoadingReview={isLoadingReview}
+										draftTitle={title}
+										draftContent={content}
 										onAddNote={handleAddNote}
 										onUpdateNote={handleUpdateNote}
 										onUpdateNoteType={handleUpdateNoteType}
@@ -1276,6 +1285,8 @@ export default function DraftEditor({
 										<StudioReviewPane
 											reviewNotes={reviewNotes}
 											isLoadingReview={isLoadingReview}
+											draftTitle={title}
+											draftContent={content}
 											onAddNote={handleAddNote}
 											onUpdateNote={handleUpdateNote}
 											onUpdateNoteType={handleUpdateNoteType}
