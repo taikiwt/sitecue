@@ -52,20 +52,34 @@ vi.mock("@/hooks/use-media-query", () => ({
 }));
 
 // CodeMirrorがテスト環境でクラッシュするのを防ぐ簡易モック
+const mockScrollToPos = vi.fn();
 vi.mock("@/components/editor/StudioEditor", () => ({
-	StudioEditor: ({
-		value,
-		onChange,
-	}: {
-		value: string;
-		onChange: (v: string) => void;
-	}) =>
-		React.createElement("textarea", {
-			"data-testid": "mock-editor",
-			value,
-			onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
-				onChange(e.target.value),
-		}),
+	StudioEditor: React.forwardRef(
+		(
+			{
+				value,
+				onChange,
+			}: {
+				value: string;
+				onChange: (v: string) => void;
+			},
+			ref: React.ForwardedRef<{
+				scrollToPos: (pos: number) => void;
+				insertAtCursor: (text: string) => string | null;
+			}>,
+		) => {
+			React.useImperativeHandle(ref, () => ({
+				scrollToPos: mockScrollToPos,
+				insertAtCursor: () => null,
+			}));
+			return React.createElement("textarea", {
+				"data-testid": "mock-editor",
+				value,
+				onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+					onChange(e.target.value),
+			});
+		},
+	),
 }));
 
 vi.mock("./DiaryMaterialsPane", () => ({
@@ -168,6 +182,45 @@ describe("DiaryStudioClient", () => {
 			"mock-editor",
 		)[0] as HTMLTextAreaElement;
 		expect(editor.value).toBe("Original\n\nInserted Text");
+	});
+
+	it("プレビュー切替ボタンでタイムスタンプ付きMarkdownプレビューが表示され、StudioEditorがhidden保持されること", () => {
+		setup({
+			user_id: "u1",
+			date: "2026-06-28",
+			content: "[09:30]\n朝の記録\n\n## まとめ",
+			topics: [],
+			created_at: "",
+			updated_at: "",
+		});
+		const previewBtn = screen.getAllByRole("button", {
+			name: "Preview Markdown",
+		})[0];
+		fireEvent.click(previewBtn);
+		expect(previewBtn).toHaveAttribute("aria-pressed", "true");
+		const editor = screen.getAllByTestId("mock-editor")[0];
+		expect(editor.closest(".hidden")).not.toBeNull();
+		expect(screen.getAllByText("[09:30]")[0]).toBeInTheDocument();
+		expect(
+			screen.getAllByRole("heading", { name: "まとめ" })[0],
+		).toBeInTheDocument();
+	});
+
+	it("右パネルの OUTLINE / MATERIALS タブを切り替え、OUTLINE からタイムスタンプへジャンプできること", () => {
+		mockScrollToPos.mockClear();
+		setup({
+			user_id: "u1",
+			date: "2026-06-28",
+			content: "[09:30]\n朝の記録\n\n[18:00]\n夜の記録",
+			topics: [],
+			created_at: "",
+			updated_at: "",
+		});
+		const outlineTab = screen.getAllByRole("button", { name: "OUTLINE" })[0];
+		fireEvent.click(outlineTab);
+		const tsBtn = screen.getAllByRole("button", { name: /18:00/ })[0];
+		fireEvent.click(tsBtn);
+		expect(mockScrollToPos).toHaveBeenCalled();
 	});
 });
 

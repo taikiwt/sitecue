@@ -1,3 +1,4 @@
+import type { Diary } from "@sitecue/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { RightPaneDetail } from "./RightPaneDetail";
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 let mockSearchParams = new URLSearchParams();
+let mockDiariesData: Diary[] = [];
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: mockPush, replace: mockReplace }),
@@ -14,7 +16,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/hooks/useDiariesQuery", () => ({
-	useFetchDiaries: () => ({ data: [] }),
+	useFetchDiaries: () => ({ data: mockDiariesData }),
 	useDeleteDiary: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -503,6 +505,47 @@ describe("RightPaneDetail - Outline Popover", () => {
 			});
 		} finally {
 			window.matchMedia = originalMatchMedia;
+		}
+	});
+
+	it("日記詳細で見出し0件・タイムスタンプのみの場合でもOutlineボタンが表示され、タイムスタンプへジャンプできること", async () => {
+		const originalSearchParams = mockSearchParams;
+		const originalDiaries = mockDiariesData;
+		mockSearchParams = new URLSearchParams("?view=diaries&date=2026-11-06");
+		mockDiariesData = [
+			{
+				user_id: "u1",
+				date: "2026-11-06",
+				content: "[03:15]\n深夜メモ\n\n[17:44]\n夕方の記録",
+				topics: [],
+				created_at: "2026-11-06T03:15:00Z",
+				updated_at: "2026-11-06T17:44:00Z",
+			},
+		];
+
+		try {
+			const { container } = render(<RightPaneDetail />);
+			const outlineBtn = screen.getByRole("button", { name: "Outline" });
+			expect(outlineBtn).toBeInTheDocument();
+
+			const tsElements = container.querySelectorAll(
+				'[data-outline-timestamp="true"]',
+			);
+			expect(tsElements).toHaveLength(2);
+			const secondTsScrollMock = vi.fn();
+			tsElements[1].scrollIntoView = secondTsScrollMock;
+
+			fireEvent.click(outlineBtn);
+			const targetBtn = await screen.findByRole("button", { name: /17:44/ });
+			fireEvent.click(targetBtn);
+
+			expect(secondTsScrollMock).toHaveBeenCalledWith({
+				behavior: "smooth",
+				block: "start",
+			});
+		} finally {
+			mockSearchParams = originalSearchParams;
+			mockDiariesData = originalDiaries;
 		}
 	});
 });

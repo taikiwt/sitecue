@@ -71,9 +71,9 @@ import {
 	toIntlLocale,
 } from "@/lib/dateFormat";
 import {
-	findOutlineHeadingElement,
-	type HeadingItem,
-	parseHeadings,
+	findOutlineElement,
+	type OutlineItem,
+	parseOutlineItems,
 } from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
@@ -167,11 +167,14 @@ export function RightPaneDetail({
 				? note.content
 				: draft?.content || "";
 	const deferredContent = useDeferredValue(content);
-	const activeMarkdownContent =
-		currentView === "diaries" && diary ? diary.content : content;
-	const headings = useMemo(
-		() => parseHeadings(activeMarkdownContent),
-		[activeMarkdownContent],
+	const isDiaryView = currentView === "diaries" && Boolean(diary);
+	const activeMarkdownContent = isDiaryView && diary ? diary.content : content;
+	const outlineItems = useMemo(
+		() =>
+			parseOutlineItems(activeMarkdownContent, {
+				includeTimestamps: isDiaryView,
+			}),
+		[activeMarkdownContent, isDiaryView],
 	);
 
 	// 未保存変更フラグの算出
@@ -315,12 +318,12 @@ export function RightPaneDetail({
 		);
 	}
 
-	const handleSelectHeading = (item: HeadingItem) => {
+	const handleSelectOutlineItem = (item: OutlineItem) => {
 		const container =
-			currentView === "diaries" && diary
+			isDiaryView && diary
 				? diaryScrollContainerRef.current
 				: scrollContainerRef.current;
-		const target = findOutlineHeadingElement(container, item, headings);
+		const target = findOutlineElement(container, item, outlineItems);
 		if (target && typeof target.scrollIntoView === "function") {
 			target.scrollIntoView({ behavior: "smooth", block: "start" });
 		}
@@ -329,7 +332,7 @@ export function RightPaneDetail({
 		}
 	};
 
-	const showOutlineButton = headings.length > 0 && !isEditing && !isNewNote;
+	const showOutlineButton = outlineItems.length > 0 && !isEditing && !isNewNote;
 	const outlinePopover = showOutlineButton ? (
 		<Popover open={isOutlineOpen} onOpenChange={setIsOutlineOpen}>
 			<PopoverTrigger
@@ -361,29 +364,49 @@ export function RightPaneDetail({
 						aria-label={t("notes.outline")}
 						className="flex flex-col gap-1 w-full min-w-0"
 					>
-						{headings.map((h) => {
+						{outlineItems.map((item) => {
+							if (item.kind === "timestamp") {
+								return (
+									<button
+										key={item.id}
+										type="button"
+										onClick={() => handleSelectOutlineItem(item)}
+										className="group flex items-center gap-2 w-full py-1.5 px-2 rounded-lg text-left hover-safe:bg-muted hover-safe:text-action transition-colors cursor-pointer select-none min-w-0"
+									>
+										<span className="inline-flex items-center rounded-full border border-base-border bg-base-surface px-2 py-0.5 font-mono text-[10px] font-bold text-action shrink-0">
+											{item.displayTime ?? item.text}
+										</span>
+										{item.snippet && (
+											<span className="truncate flex-1 text-xs text-muted-foreground group-hover-safe:text-action">
+												{item.snippet}
+											</span>
+										)}
+									</button>
+								);
+							}
+
 							const indentClass =
-								h.level === 1
-									? "pl-2 font-bold text-neutral-800 text-xs"
-									: h.level === 2
-										? "pl-5 font-semibold text-neutral-700 text-xs"
-										: h.level === 3
-											? "pl-8 text-neutral-600 text-[11px]"
-											: "pl-11 text-neutral-500 text-[11px]";
+								item.level === 1
+									? "pl-2 font-bold text-action text-xs"
+									: item.level === 2
+										? "pl-5 font-semibold text-action/90 text-xs"
+										: item.level === 3
+											? "pl-8 text-muted-foreground text-[11px]"
+											: "pl-11 text-muted-foreground text-[11px]";
 
 							return (
 								<button
-									key={h.id}
+									key={item.id}
 									type="button"
-									onClick={() => handleSelectHeading(h)}
+									onClick={() => handleSelectOutlineItem(item)}
 									className={cn(
-										"group flex items-center justify-between w-full py-1.5 pr-2 rounded-lg text-left hover:bg-base-surface hover:text-action transition-colors cursor-pointer select-none min-w-0",
+										"group flex items-center justify-between w-full py-1.5 pr-2 rounded-lg text-left hover-safe:bg-muted hover-safe:text-action transition-colors cursor-pointer select-none min-w-0",
 										indentClass,
 									)}
 								>
-									<span className="truncate flex-1 pr-2">{h.text}</span>
-									<span className="text-[10px] font-mono text-neutral-300 group-hover:text-action/50 shrink-0 uppercase">
-										H{h.level}
+									<span className="truncate flex-1 pr-2">{item.text}</span>
+									<span className="text-[10px] font-mono text-muted-foreground/60 group-hover-safe:text-action/60 shrink-0 uppercase">
+										H{item.level}
 									</span>
 								</button>
 							);
@@ -702,6 +725,7 @@ export function RightPaneDetail({
 						searchQuery={inNoteQuery}
 						activeMatchIndex={activeMatchIndex}
 						onMatchCountChange={setTotalMatches}
+						formatTimestamps={true}
 					/>
 				</div>
 				{deleteAlertDialog}

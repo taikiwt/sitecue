@@ -1,7 +1,7 @@
 "use client";
 
 import type { Draft, Note, Template } from "@sitecue/shared";
-import { APP_LIMITS, extractTags } from "@sitecue/shared";
+import { APP_LIMITS, extractTags, searchMaterialNotes } from "@sitecue/shared";
 import { ArrowLeft, ChevronLeft, ChevronRight, PanelRight } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -37,7 +37,11 @@ import {
 	useFetchDraft,
 	useUpdateDraft,
 } from "@/hooks/useDraftsQuery";
-import { useDeleteNotes, useUpsertNotes } from "@/hooks/useNotesQuery";
+import {
+	useDeleteNotes,
+	useUpdateNote,
+	useUpsertNotes,
+} from "@/hooks/useNotesQuery";
 import { useStudioAI } from "@/hooks/useStudioAI";
 import { useFetchTemplates } from "@/hooks/useTemplatesQuery";
 import {
@@ -244,6 +248,7 @@ export default function DraftEditor({
 	const deleteDraftMutation = useDeleteDraft();
 	const upsertNotesMutation = useUpsertNotes();
 	const deleteNotesMutation = useDeleteNotes();
+	const updateNoteMutation = useUpdateNote();
 
 	const isDirty =
 		content !== savedState.content ||
@@ -343,21 +348,65 @@ export default function DraftEditor({
 
 		setIsSearching(true);
 		try {
-			const { data, error } = await supabase
-				.from("sitecue_notes")
-				.select("*")
-				.is("draft_id", null)
-				.or(
-					`content.ilike.%${searchKeyword}%,url_pattern.ilike.%${searchKeyword}%`,
-				)
-				.order("created_at", { ascending: false });
-
-			if (error) throw error;
-			setSearchResults((data as Note[]) || []);
+			const data = await searchMaterialNotes(supabase, searchKeyword);
+			setSearchResults(data);
 		} catch (error) {
 			console.error("Failed to search materials:", error);
 		} finally {
 			setIsSearching(false);
+		}
+	};
+
+	const handleUpdateMaterialNote = async (id: string, newContent: string) => {
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { content: newContent },
+			});
+			setSearchResults((prev) =>
+				prev.map((n) => (n.id === updated.id ? updated : n)),
+			);
+		} catch (err) {
+			console.error("Failed to update material note:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
+		}
+	};
+
+	const handleUpdateMaterialNoteType = async (
+		id: string,
+		newType: NoteType,
+	) => {
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { note_type: newType },
+			});
+			setSearchResults((prev) =>
+				prev.map((n) => (n.id === updated.id ? updated : n)),
+			);
+		} catch (err) {
+			console.error("Failed to update material note type:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
+		}
+	};
+
+	const handleToggleMaterialNoteResolved = async (id: string) => {
+		const target = searchResults.find((n) => n.id === id);
+		if (!target) return;
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { is_resolved: !target.is_resolved },
+			});
+			setSearchResults((prev) =>
+				prev.map((n) => (n.id === updated.id ? updated : n)),
+			);
+		} catch (err) {
+			console.error("Failed to toggle material note resolved:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
 		}
 	};
 
@@ -976,6 +1025,9 @@ export default function DraftEditor({
 									onSearch={handleSearch}
 									searchResults={searchResults}
 									isSearching={isSearching}
+									onUpdateNote={handleUpdateMaterialNote}
+									onUpdateNoteType={handleUpdateMaterialNoteType}
+									onToggleNoteResolved={handleToggleMaterialNoteResolved}
 								/>
 							)}
 						</div>
@@ -1195,6 +1247,9 @@ export default function DraftEditor({
 										onSearch={handleSearch}
 										searchResults={searchResults}
 										isSearching={isSearching}
+										onUpdateNote={handleUpdateMaterialNote}
+										onUpdateNoteType={handleUpdateMaterialNoteType}
+										onToggleNoteResolved={handleToggleMaterialNoteResolved}
 									/>
 								)}
 							</div>
@@ -1312,6 +1367,9 @@ export default function DraftEditor({
 											onSearch={handleSearch}
 											searchResults={searchResults}
 											isSearching={isSearching}
+											onUpdateNote={handleUpdateMaterialNote}
+											onUpdateNoteType={handleUpdateMaterialNoteType}
+											onToggleNoteResolved={handleToggleMaterialNoteResolved}
 										/>
 									)}
 								</div>

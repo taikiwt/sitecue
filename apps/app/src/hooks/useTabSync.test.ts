@@ -89,4 +89,56 @@ describe("useTabSync & broadcastCacheSync", () => {
 		unmount();
 		expect(closeMock).toHaveBeenCalled();
 	});
+
+	it("document.visibilityState === 'hidden' のときは refetchType: 'none' で stale 化のみ行い、visible 復帰時に refetchQueries が呼ばれること", () => {
+		const originalDescriptor = Object.getOwnPropertyDescriptor(
+			document,
+			"visibilityState",
+		);
+		let currentVisibility: DocumentVisibilityState = "hidden";
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			get: () => currentVisibility,
+		});
+
+		try {
+			const queryClient = new QueryClient();
+			const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+			const refetchSpy = vi.spyOn(queryClient, "refetchQueries");
+			const wrapper = ({ children }: { children: React.ReactNode }) =>
+				React.createElement(
+					QueryClientProvider,
+					{ client: queryClient },
+					children,
+				);
+
+			const { unmount } = renderHook(() => useTabSync(), { wrapper });
+			const listenerInstance = channelInstances[0];
+
+			listenerInstance.onmessage?.({
+				data: { type: "INVALIDATE", queryKey: ["notes"] },
+			} as MessageEvent);
+
+			expect(invalidateSpy).toHaveBeenCalledWith({
+				queryKey: ["notes"],
+				refetchType: "none",
+			});
+			expect(refetchSpy).not.toHaveBeenCalled();
+
+			currentVisibility = "visible";
+			document.dispatchEvent(new Event("visibilitychange"));
+
+			expect(refetchSpy).toHaveBeenCalledWith({
+				queryKey: ["notes"],
+				type: "active",
+				stale: true,
+			});
+
+			unmount();
+		} finally {
+			if (originalDescriptor) {
+				Object.defineProperty(document, "visibilityState", originalDescriptor);
+			}
+		}
+	});
 });

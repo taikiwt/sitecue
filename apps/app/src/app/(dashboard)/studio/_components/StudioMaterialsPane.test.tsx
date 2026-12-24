@@ -104,4 +104,45 @@ describe("StudioMaterialsPane Component", () => {
 			),
 		);
 	});
+
+	it("onUpdateNote と onToggleNoteResolved を渡したとき、Open note リンクとスコープ選択なしのインライン編集が動作すること", async () => {
+		const user = userEvent.setup();
+		const onUpdateNote = vi.fn().mockResolvedValue(undefined);
+		const onToggleNoteResolved = vi.fn().mockResolvedValue(undefined);
+
+		render(
+			<StudioMaterialsPane
+				searchKeyword="Material"
+				onSearchKeywordChange={vi.fn()}
+				onSearch={vi.fn().mockResolvedValue(undefined)}
+				searchResults={mockResults}
+				isSearching={false}
+				onUpdateNote={onUpdateNote}
+				onToggleNoteResolved={onToggleNoteResolved}
+			/>,
+		);
+
+		const openLinks = screen.getAllByRole("link", { name: "Open note" });
+		expect(openLinks).toHaveLength(2);
+		expect(openLinks[0]).toHaveAttribute(
+			"href",
+			"/notes?domain=example.com&view=domains&exact=domain&noteId=mat-1",
+		);
+		expect(openLinks[1]).toHaveAttribute(
+			"href",
+			"/notes?view=inbox&noteId=mat-2",
+		);
+
+		const editButtons = screen.getAllByTitle("Edit Note");
+		expect(editButtons).toHaveLength(2);
+		await user.click(editButtons[0]);
+
+		expect(screen.queryByRole("combobox")).toBeNull();
+		const textarea = screen.getByPlaceholderText("Edit note content...");
+		await user.clear(textarea);
+		await user.type(textarea, "Edited Material One");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(onUpdateNote).toHaveBeenCalledWith("mat-1", "Edited Material One");
+	});
 });

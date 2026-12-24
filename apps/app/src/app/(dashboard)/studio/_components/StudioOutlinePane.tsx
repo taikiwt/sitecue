@@ -1,54 +1,88 @@
 "use client";
-
-import { Hash, Search, X } from "lucide-react";
+import { Clock, Hash, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type HeadingItem, parseHeadings } from "@/lib/markdownHeadings";
+import {
+	type HeadingItem,
+	type OutlineItem,
+	parseHeadings,
+	parseOutlineItems,
+} from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 
-export { type HeadingItem, parseHeadings };
+export { type HeadingItem, type OutlineItem, parseHeadings, parseOutlineItems };
 
 interface StudioOutlinePaneProps {
 	content: string;
-	onSelectHeading: (item: HeadingItem) => void;
+	onSelectHeading?: (item: HeadingItem) => void;
+	onSelectItem?: (item: OutlineItem) => void;
+	includeTimestamps?: boolean;
 }
 
 export default function StudioOutlinePane({
 	content,
 	onSelectHeading,
+	onSelectItem,
+	includeTimestamps = false,
 }: StudioOutlinePaneProps) {
 	const { t } = useTranslation();
 	const [searchQuery, setSearchQuery] = useState("");
-
-	const headings = useMemo(() => parseHeadings(content), [content]);
-
-	const filteredHeadings = useMemo(() => {
-		if (!searchQuery.trim()) return headings;
+	const items = useMemo(
+		() => parseOutlineItems(content, { includeTimestamps }),
+		[content, includeTimestamps],
+	);
+	const filteredItems = useMemo(() => {
+		if (!searchQuery.trim()) return items;
 		const query = searchQuery.toLowerCase();
-		return headings.filter((h) => h.text.toLowerCase().includes(query));
-	}, [headings, searchQuery]);
+		return items.filter(
+			(item) =>
+				item.text.toLowerCase().includes(query) ||
+				(item.displayTime?.toLowerCase().includes(query) ?? false) ||
+				(item.snippet?.toLowerCase().includes(query) ?? false),
+		);
+	}, [items, searchQuery]);
+
+	const handleSelect = (item: OutlineItem) => {
+		if (onSelectItem) {
+			onSelectItem(item);
+			return;
+		}
+		if (onSelectHeading && item.kind === "heading") {
+			onSelectHeading({
+				id: item.id,
+				index: item.index,
+				level: item.level,
+				text: item.text,
+				line: item.line,
+				pos: item.pos,
+			});
+		}
+	};
 
 	return (
-		<div className="flex h-full flex-col bg-neutral-50/10 min-w-0 w-full overflow-hidden">
-			{/* 1. Header & Filter */}
-			<div className="p-4 border-b border-neutral-200 bg-white/50 z-10 backdrop-blur-md shrink-0">
+		<div className="flex h-full flex-col bg-base-surface/10 min-w-0 w-full overflow-hidden">
+			<div className="p-4 border-b border-base-border bg-base-bg/50 z-10 backdrop-blur-md shrink-0">
 				<div className="relative flex items-center w-full">
 					<Search
-						className="absolute left-3 w-3.5 h-3.5 text-neutral-400 pointer-events-none"
+						className="absolute left-3 w-3.5 h-3.5 text-muted-foreground pointer-events-none"
 						aria-hidden="true"
 					/>
 					<input
 						type="text"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder={t("studio.filterHeadings")}
-						className="w-full bg-base-surface border border-base-border rounded-full pl-9 pr-8 py-1.5 text-base md:text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-action transition-colors"
+						placeholder={
+							includeTimestamps
+								? t("studio.filterOutline")
+								: t("studio.filterHeadings")
+						}
+						className="w-full bg-base-surface border border-base-border rounded-full pl-9 pr-8 py-1.5 text-base md:text-xs text-action placeholder:text-muted-foreground focus:outline-none focus:border-action transition-colors"
 					/>
 					{searchQuery && (
 						<button
 							type="button"
 							onClick={() => setSearchQuery("")}
-							className="absolute right-2.5 p-0.5 text-neutral-400 hover:text-neutral-600 rounded-full cursor-pointer"
+							className="absolute right-2.5 p-0.5 text-muted-foreground hover-safe:text-action rounded-full cursor-pointer"
 							aria-label={t("studio.clearFilter")}
 						>
 							<X aria-hidden="true" className="w-3.5 h-3.5" />
@@ -56,17 +90,25 @@ export default function StudioOutlinePane({
 					)}
 				</div>
 			</div>
-
-			{/* 2. Headings List */}
 			<div className="flex-1 p-4 overflow-y-auto w-full min-w-0 min-h-0">
-				{filteredHeadings.length === 0 ? (
-					<div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-neutral-200 px-4 py-8 text-center text-neutral-400">
-						<Hash aria-hidden="true" className="w-5 h-5 mb-1.5 opacity-40" />
-						<p className="text-xs font-medium">{t("studio.noHeadingsFound")}</p>
+				{filteredItems.length === 0 ? (
+					<div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-base-border px-4 py-8 text-center text-muted-foreground">
+						{includeTimestamps ? (
+							<Clock aria-hidden="true" className="w-5 h-5 mb-1.5 opacity-40" />
+						) : (
+							<Hash aria-hidden="true" className="w-5 h-5 mb-1.5 opacity-40" />
+						)}
+						<p className="text-xs font-medium">
+							{includeTimestamps
+								? t("studio.noOutlineFound")
+								: t("studio.noHeadingsFound")}
+						</p>
 						<p className="mt-1 text-[10px]">
 							{searchQuery
 								? t("studio.noHeadingsSearchHint")
-								: t("studio.noHeadingsHint")}
+								: includeTimestamps
+									? t("studio.noOutlineHint")
+									: t("studio.noHeadingsHint")}
 						</p>
 					</div>
 				) : (
@@ -74,29 +116,48 @@ export default function StudioOutlinePane({
 						aria-label="Table of contents"
 						className="flex flex-col gap-1 w-full min-w-0"
 					>
-						{filteredHeadings.map((h) => {
-							const indentClass =
-								h.level === 1
-									? "pl-2 font-bold text-neutral-800 text-xs"
-									: h.level === 2
-										? "pl-5 font-semibold text-neutral-700 text-xs"
-										: h.level === 3
-											? "pl-8 text-neutral-600 text-[11px]"
-											: "pl-11 text-neutral-500 text-[11px]";
+						{filteredItems.map((item) => {
+							if (item.kind === "timestamp") {
+								return (
+									<button
+										key={item.id}
+										type="button"
+										onClick={() => handleSelect(item)}
+										className="group flex items-center gap-2 w-full py-1.5 px-2 rounded-lg text-left hover-safe:bg-muted hover-safe:text-action transition-colors cursor-pointer select-none min-w-0"
+									>
+										<span className="inline-flex items-center rounded-full border border-base-border bg-base-bg px-2 py-0.5 font-mono text-[10px] font-bold text-action shrink-0">
+											{item.displayTime ?? item.text}
+										</span>
+										{item.snippet && (
+											<span className="truncate flex-1 text-xs text-muted-foreground group-hover-safe:text-action">
+												{item.snippet}
+											</span>
+										)}
+									</button>
+								);
+							}
 
+							const indentClass =
+								item.level === 1
+									? "pl-2 font-bold text-action text-xs"
+									: item.level === 2
+										? "pl-5 font-semibold text-action/90 text-xs"
+										: item.level === 3
+											? "pl-8 text-muted-foreground text-[11px]"
+											: "pl-11 text-muted-foreground text-[11px]";
 							return (
 								<button
-									key={h.id}
+									key={item.id}
 									type="button"
-									onClick={() => onSelectHeading(h)}
+									onClick={() => handleSelect(item)}
 									className={cn(
-										"group flex items-center justify-between w-full py-1.5 pr-2 rounded-lg text-left hover:bg-base-surface hover:text-action transition-colors cursor-pointer select-none min-w-0",
+										"group flex items-center justify-between w-full py-1.5 pr-2 rounded-lg text-left hover-safe:bg-muted hover-safe:text-action transition-colors cursor-pointer select-none min-w-0",
 										indentClass,
 									)}
 								>
-									<span className="truncate flex-1 pr-2">{h.text}</span>
-									<span className="text-[10px] font-mono text-neutral-300 group-hover:text-action/50 shrink-0 uppercase">
-										H{h.level}
+									<span className="truncate flex-1 pr-2">{item.text}</span>
+									<span className="text-[10px] font-mono text-muted-foreground/60 group-hover-safe:text-action/60 shrink-0 uppercase">
+										H{item.level}
 									</span>
 								</button>
 							);

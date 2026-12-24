@@ -580,3 +580,20 @@ export async function emptyTrashNotesEntity(
 
 	if (error) throw error;
 }
+
+/**
+ * Draft Studio の Materials タブ用に、ドラフト紐づき以外のノートを検索する（論理削除除外・RPC利用）
+ */
+export async function searchMaterialNotes(
+	supabase: SupabaseClient,
+	keyword: string,
+): Promise<Note[]> {
+	const trimmed = keyword.trim();
+	if (!trimmed) return [];
+	const { data, error } = await supabase
+		.rpc("search_notes", { search_query: trimmed })
+		.is("draft_id", null)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data as Note[]) || [];
+}

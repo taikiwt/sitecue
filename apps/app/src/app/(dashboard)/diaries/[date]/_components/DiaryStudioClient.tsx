@@ -3,16 +3,17 @@
 import { type Diary, SHARED_LIMITS } from "@sitecue/shared";
 import {
 	ArrowLeft,
-	CalendarDays,
 	Check,
 	ChevronLeft,
 	ChevronRight,
+	Eye,
 	MoreHorizontal,
+	PanelRight,
 	Trash2,
 	X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,7 +21,11 @@ import {
 	Group as PanelGroup,
 	Separator as PanelResizeHandle,
 } from "react-resizable-panels";
-import { StudioEditor } from "@/components/editor/StudioEditor";
+import {
+	StudioEditor,
+	type StudioEditorHandle,
+} from "@/components/editor/StudioEditor";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -53,9 +58,15 @@ import {
 	useFetchDiaryByDate,
 	useUpdateDiary,
 } from "@/hooks/useDiariesQuery";
+import {
+	findOutlineElement,
+	type OutlineItem,
+	parseOutlineItems,
+} from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import { useLayoutStore } from "@/store/useLayoutStore";
 import { useUserStore } from "@/store/useUserStore";
+import StudioOutlinePane from "../../../studio/_components/StudioOutlinePane";
 import { DiaryMaterialsPane } from "./DiaryMaterialsPane";
 
 interface Props {
@@ -74,6 +85,14 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 	const router = useRouter();
 	const { plan, openPaywall } = useUserStore();
 	const [isPanelOpen, setIsPanelOpen] = useState(false);
+	const [isPreview, setIsPreview] = useState(false);
+	const [activePane, setActivePane] = useState<"outline" | "materials">(
+		"materials",
+	);
+	const editorRef = useRef<StudioEditorHandle>(null);
+	const mobileEditorRef = useRef<StudioEditorHandle>(null);
+	const previewRef = useRef<HTMLDivElement>(null);
+	const mobilePreviewRef = useRef<HTMLDivElement>(null);
 
 	const togglePanel = () => {
 		setIsPanelOpen(!isPanelOpen);
@@ -219,6 +238,73 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 		setContent((prev) => (prev ? `${prev}\n\n${text}` : text));
 	};
 
+	const handleSelectOutlineItem = (item: OutlineItem) => {
+		const performScroll = () => {
+			if (isPreview) {
+				const container = isLargeDesktop
+					? previewRef.current
+					: mobilePreviewRef.current;
+				const allItems = parseOutlineItems(content, {
+					includeTimestamps: true,
+				});
+				const target = findOutlineElement(container, item, allItems);
+				if (target && typeof target.scrollIntoView === "function") {
+					target.scrollIntoView({ behavior: "smooth", block: "start" });
+				}
+			} else {
+				editorRef.current?.scrollToPos(item.pos);
+				mobileEditorRef.current?.scrollToPos(item.pos);
+			}
+		};
+
+		if (!isDesktop) {
+			setIsMobileDrawerOpen(false);
+			requestAnimationFrame(performScroll);
+		} else {
+			performScroll();
+		}
+	};
+
+	const renderPaneTabs = () => (
+		<div className="flex rounded-full bg-base-surface p-1">
+			<button
+				type="button"
+				onClick={() => setActivePane("outline")}
+				className={cn(
+					"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+					activePane === "outline"
+						? "bg-action text-action-text shadow-sm"
+						: "text-muted-foreground hover-safe:text-action",
+				)}
+			>
+				{t("studio.outline")}
+			</button>
+			<button
+				type="button"
+				onClick={() => setActivePane("materials")}
+				className={cn(
+					"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+					activePane === "materials"
+						? "bg-action text-action-text shadow-sm"
+						: "text-muted-foreground hover-safe:text-action",
+				)}
+			>
+				{t("studio.materials")}
+			</button>
+		</div>
+	);
+
+	const renderPaneContent = () =>
+		activePane === "outline" ? (
+			<StudioOutlinePane
+				content={content}
+				includeTimestamps={true}
+				onSelectItem={handleSelectOutlineItem}
+			/>
+		) : (
+			<DiaryMaterialsPane date={date} onInsert={handleInsertMaterial} />
+		);
+
 	const charCount = content.length;
 	const maxDiaryLimit =
 		plan === "pro"
@@ -263,6 +349,27 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 								</div>
 							</div>
 							<div className="flex items-center gap-2">
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									onClick={() => setIsPreview((prev) => !prev)}
+									aria-pressed={isPreview}
+									aria-label={
+										isPreview ? t("studio.exitPreview") : t("studio.preview")
+									}
+									title={
+										isPreview ? t("studio.exitPreview") : t("studio.preview")
+									}
+									className={cn(
+										"rounded-full cursor-pointer transition-colors",
+										isPreview
+											? "bg-action text-action-text hover-safe:bg-action-hover hover-safe:text-action-text"
+											: "text-muted-foreground hover-safe:bg-muted hover-safe:text-action",
+									)}
+								>
+									<Eye className="size-5 md:size-4" aria-hidden="true" />
+								</Button>
 								<Button
 									className="w-24 rounded-full shadow-sm font-bold cursor-pointer"
 									disabled={status === "saving" || !isDirty || isOverLimit}
@@ -426,29 +533,50 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 								</div>
 
 								<div className="relative w-full text-base md:text-sm min-w-0">
-									<Suspense
-										fallback={
-											<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
-										}
-									>
-										<SWRBoundary
-											data={activeDiary}
-											isLoading={isDiaryLoading && !activeDiary}
+									<div className={cn(isPreview && "hidden")}>
+										<Suspense
 											fallback={
 												<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
 											}
 										>
-											{() => (
-												<StudioEditor
-													onChange={(val) => setContent(val)}
-													value={content}
-													placeholder={t("diaryStudio.diaryPlaceholder")}
-													isDirty={isDirty}
-													onGenerateHint={async () => null}
+											<SWRBoundary
+												data={activeDiary}
+												isLoading={isDiaryLoading && !activeDiary}
+												fallback={
+													<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
+												}
+											>
+												{() => (
+													<StudioEditor
+														ref={editorRef}
+														onChange={(val) => setContent(val)}
+														value={content}
+														placeholder={t("diaryStudio.diaryPlaceholder")}
+														isDirty={isDirty}
+														onGenerateHint={async () => null}
+														enableTimestampHighlight={true}
+													/>
+												)}
+											</SWRBoundary>
+										</Suspense>
+									</div>
+									{isPreview && (
+										<div
+											ref={previewRef}
+											className="min-h-[200px] rounded-xl bg-base-surface/30 border border-base-border/50 p-4 md:p-6"
+										>
+											{content.trim() ? (
+												<MarkdownRenderer
+													content={content}
+													formatTimestamps={true}
 												/>
+											) : (
+												<p className="text-sm text-muted-foreground italic">
+													{t("studio.nothingToPreview")}
+												</p>
 											)}
-										</SWRBoundary>
-									</Suspense>
+										</div>
+									)}
 									<div className="flex justify-end pt-2 text-[10px] font-mono font-bold text-neutral-400">
 										{isNearLimit ? (
 											<span
@@ -476,7 +604,10 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 						maxSize="50%"
 						minSize="20%"
 					>
-						<DiaryMaterialsPane date={date} onInsert={handleInsertMaterial} />
+						<header className="border-b border-base-border p-2 shrink-0">
+							{renderPaneTabs()}
+						</header>
+						<div className="flex-1 overflow-hidden">{renderPaneContent()}</div>
 					</Panel>
 				</PanelGroup>
 			</div>
@@ -508,6 +639,27 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 								</div>
 							</div>
 							<div className="flex items-center gap-2">
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									onClick={() => setIsPreview((prev) => !prev)}
+									aria-pressed={isPreview}
+									aria-label={
+										isPreview ? t("studio.exitPreview") : t("studio.preview")
+									}
+									title={
+										isPreview ? t("studio.exitPreview") : t("studio.preview")
+									}
+									className={cn(
+										"rounded-full cursor-pointer transition-colors",
+										isPreview
+											? "bg-action text-action-text hover-safe:bg-action-hover hover-safe:text-action-text"
+											: "text-muted-foreground hover-safe:bg-muted hover-safe:text-action",
+									)}
+								>
+									<Eye className="size-5 md:size-4" aria-hidden="true" />
+								</Button>
 								<Button
 									className="w-24 rounded-full shadow-sm font-bold cursor-pointer"
 									disabled={status === "saving" || !isDirty || isOverLimit}
@@ -671,29 +823,50 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 								</div>
 
 								<div className="relative w-full text-base md:text-sm min-w-0">
-									<Suspense
-										fallback={
-											<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
-										}
-									>
-										<SWRBoundary
-											data={activeDiary}
-											isLoading={isDiaryLoading && !activeDiary}
+									<div className={cn(isPreview && "hidden")}>
+										<Suspense
 											fallback={
 												<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
 											}
 										>
-											{() => (
-												<StudioEditor
-													onChange={(val) => setContent(val)}
-													value={content}
-													placeholder={t("diaryStudio.diaryPlaceholder")}
-													isDirty={isDirty}
-													onGenerateHint={async () => null}
+											<SWRBoundary
+												data={activeDiary}
+												isLoading={isDiaryLoading && !activeDiary}
+												fallback={
+													<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
+												}
+											>
+												{() => (
+													<StudioEditor
+														ref={mobileEditorRef}
+														onChange={(val) => setContent(val)}
+														value={content}
+														placeholder={t("diaryStudio.diaryPlaceholder")}
+														isDirty={isDirty}
+														onGenerateHint={async () => null}
+														enableTimestampHighlight={true}
+													/>
+												)}
+											</SWRBoundary>
+										</Suspense>
+									</div>
+									{isPreview && (
+										<div
+											ref={mobilePreviewRef}
+											className="min-h-[200px] rounded-xl bg-base-surface/30 border border-base-border/50 p-4 md:p-6"
+										>
+											{content.trim() ? (
+												<MarkdownRenderer
+													content={content}
+													formatTimestamps={true}
 												/>
+											) : (
+												<p className="text-sm text-muted-foreground italic">
+													{t("studio.nothingToPreview")}
+												</p>
 											)}
-										</SWRBoundary>
-									</Suspense>
+										</div>
+									)}
 									<div className="flex justify-end pt-2 text-[10px] font-mono font-bold text-neutral-400">
 										{isNearLimit ? (
 											<span
@@ -754,11 +927,11 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 									: "translate-x-full pointer-events-none",
 							)}
 						>
+							<header className="border-b border-base-border p-2 shrink-0">
+								{renderPaneTabs()}
+							</header>
 							<div className="flex-1 overflow-hidden">
-								<DiaryMaterialsPane
-									date={date}
-									onInsert={handleInsertMaterial}
-								/>
+								{renderPaneContent()}
 							</div>
 						</div>
 					)}
@@ -774,12 +947,10 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 							<DrawerTrigger asChild>
 								<button
 									type="button"
-									className="flex h-12 items-center justify-center gap-2 rounded-full bg-action px-5 text-action-text shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+									className="flex h-14 items-center justify-center gap-2 rounded-full bg-action px-6 text-action-text shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
 								>
-									<CalendarDays aria-hidden="true" className="h-4 w-4" />
-									<span className="text-xs font-bold font-mono uppercase tracking-wide">
-										{t("diaryStudio.materialsTitle")}
-									</span>
+									<PanelRight aria-hidden="true" className="h-5 w-5" />
+									<span className="text-sm font-bold">{t("studio.panel")}</span>
 								</button>
 							</DrawerTrigger>
 							<DrawerContent className="!mt-0 !h-[100dvh] !max-h-none rounded-t-2xl rounded-b-none p-0 flex flex-col overflow-hidden bg-base-bg border-none">
@@ -789,22 +960,22 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 										Review your footprints for today
 									</DrawerDescription>
 								</DrawerHeader>
-								<div className="shrink-0 flex items-center px-4 h-14 border-b border-base-border bg-base-bg">
-									<Button
-										onClick={() => setIsMobileDrawerOpen(false)}
-										type="button"
-										variant="ghost"
-										className="gap-2 px-2 -ml-2 text-action cursor-pointer text-xs font-bold"
-									>
-										<ArrowLeft aria-hidden="true" className="w-4 h-4" />
-										{t("diaryStudio.editorWorkspace")}
-									</Button>
+								<div className="shrink-0 flex flex-col px-4 pt-2 pb-3 border-b border-base-border mt-2 bg-base-bg">
+									<div className="flex items-center mb-3">
+										<Button
+											onClick={() => setIsMobileDrawerOpen(false)}
+											type="button"
+											variant="ghost"
+											className="gap-2 px-2 -ml-2 text-action cursor-pointer text-xs font-bold"
+										>
+											<ArrowLeft aria-hidden="true" className="w-4 h-4" />
+											{t("diaryStudio.editorWorkspace")}
+										</Button>
+									</div>
+									{renderPaneTabs()}
 								</div>
 								<div className="flex-1 overflow-hidden">
-									<DiaryMaterialsPane
-										date={date}
-										onInsert={handleInsertMaterial}
-									/>
+									{renderPaneContent()}
 								</div>
 							</DrawerContent>
 						</Drawer>

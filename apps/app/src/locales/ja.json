@@ -288,7 +288,12 @@
 		"dragToReorder": "ドラッグして並び替え",
 		"draftLabel": "ドラフト",
 		"editNote": "ノートを編集",
-		"copyNote": "ノートをコピー"
+		"copyNote": "ノートをコピー",
+		"openNote": "ノートを開く",
+		"openDraft": "ドラフトを開く",
+		"filterOutline": "目次を絞り込み...",
+		"noOutlineFound": "目次項目が見つかりません",
+		"noOutlineHint": "見出し（#）やタイムスタンプ（[09:30]）を書くと目次が表示されます。"
 	},
 	"diaryStudio": {
 		"title": "日記",
