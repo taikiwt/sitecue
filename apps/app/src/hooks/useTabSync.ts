@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export const TAB_SYNC_CHANNEL_NAME = "sitecue-cache-sync";
 
@@ -10,9 +10,6 @@ export type TabSyncMessage = {
 	queryKey: readonly unknown[];
 };
 
-/**
- * 他タブへキャッシュ無効化シグナルを発行する純粋関数
- */
 export function broadcastCacheSync(queryKey: readonly unknown[]): void {
 	if (typeof window === "undefined" || !("BroadcastChannel" in window)) return;
 	try {
@@ -27,11 +24,9 @@ export function broadcastCacheSync(queryKey: readonly unknown[]): void {
 	}
 }
 
-/**
- * 他タブからのキャッシュ無効化シグナルを購読し、ローカル TanStack Query を無効化するリスナーフック
- */
 export function useTabSync(): void {
 	const queryClient = useQueryClient();
+	const pendingKeysRef = useRef<Map<string, readonly unknown[]>>(new Map());
 
 	useEffect(() => {
 		if (typeof window === "undefined" || !("BroadcastChannel" in window))
@@ -44,11 +39,40 @@ export function useTabSync(): void {
 				event.data.type === "INVALIDATE" &&
 				Array.isArray(event.data.queryKey)
 			) {
-				queryClient.invalidateQueries({ queryKey: event.data.queryKey });
+				const queryKey = event.data.queryKey;
+				if (document.visibilityState === "hidden") {
+					void queryClient.invalidateQueries({
+						queryKey,
+						refetchType: "none",
+					});
+					pendingKeysRef.current.set(JSON.stringify(queryKey), queryKey);
+				} else {
+					void queryClient.invalidateQueries({ queryKey });
+				}
 			}
 		};
 
+		const handleVisibilityChange = () => {
+			if (
+				document.visibilityState === "visible" &&
+				pendingKeysRef.current.size > 0
+			) {
+				const keysToRefetch = Array.from(pendingKeysRef.current.values());
+				pendingKeysRef.current.clear();
+				for (const queryKey of keysToRefetch) {
+					void queryClient.refetchQueries({
+						queryKey,
+						type: "active",
+						stale: true,
+					});
+				}
+			}
+		};
+
+		document.addEventListener("visibilitychange", handleVisibilityChange);
+
 		return () => {
+			document.removeEventListener("visibilitychange", handleVisibilityChange);
 			channel.close();
 		};
 	}, [queryClient]);

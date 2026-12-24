@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { appendDiaryLog, deleteDiaryEntity } from "./diaries";
+import { appendDiaryLog, deleteDiaryEntity, fetchNotesByDate } from "./diaries";
 
 describe("Shared Diaries DAL: appendDiaryLog", () => {
 	it("初回入力時にタイムスタンプ [HH:MM] が正しく先頭に添えられて保存されること", async () => {
@@ -117,5 +117,43 @@ describe("Shared Diaries DAL: appendDiaryLog", () => {
 		expect(mockEq1).toHaveBeenCalledWith("user_id", "u1");
 		expect(mockEq2).toHaveBeenCalledWith("date", "2026-06-21");
 		expect(res).toBe("2026-06-21");
+	});
+
+	it("fetchNotesByDate は scope='draft' または draft_id 付きのレビューノートを除外して返却すること", async () => {
+		const mockRpc = vi.fn().mockResolvedValue({
+			data: [
+				{
+					id: "normal-note-1",
+					scope: "domain",
+					draft_id: null,
+					content: "Normal note",
+				},
+				{
+					id: "review-note-1",
+					scope: "draft",
+					draft_id: "draft-1",
+					content: "Draft review note",
+				},
+				{
+					id: "review-note-2",
+					scope: "inbox",
+					draft_id: "draft-2",
+					content: "Linked draft note",
+				},
+			],
+			error: null,
+		});
+		const mockSupabase = {
+			rpc: mockRpc,
+		} as unknown as SupabaseClient;
+
+		const result = await fetchNotesByDate(mockSupabase, "user-1", "2026-12-24");
+
+		expect(mockRpc).toHaveBeenCalledWith("get_notes_by_date", {
+			p_user_id: "user-1",
+			p_date: "2026-12-24",
+		});
+		expect(result).toHaveLength(1);
+		expect(result[0]?.id).toBe("normal-note-1");
 	});
 });

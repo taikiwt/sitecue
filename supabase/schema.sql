@@ -433,8 +433,13 @@ BEGIN
     SELECT * FROM public.sitecue_notes
     WHERE user_id = p_user_id
       AND deleted_at IS NULL
-      AND (timezone('Asia/Tokyo', created_at)::date)::text = p_date
-    ORDER BY created_at ASC;
+      AND scope <> 'draft'
+      AND draft_id IS NULL
+      AND (
+        (timezone('Asia/Tokyo', created_at)::date)::text = p_date
+        OR (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+      )
+    ORDER BY updated_at ASC;
 END;
 $$;
 

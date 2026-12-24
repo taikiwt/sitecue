@@ -4,6 +4,7 @@ import type { Note, ViewScope as NoteScope, NoteType } from "@sitecue/shared";
 import { SHARED_LIMITS } from "@sitecue/shared";
 import {
 	ArrowLeft,
+	ArrowRight,
 	Check,
 	ChevronDown,
 	Copy,
@@ -18,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import TextareaAutosize from "react-textarea-autosize";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { Button } from "@/components/ui/button";
+import { CustomLink } from "@/components/ui/custom-link";
 import { FilterBadge } from "@/components/ui/filter-badge";
 import { NoteStatusBadge } from "@/components/ui/note-status-badge";
 import { useMarkdownAssist } from "@/hooks/useMarkdownAssist";
@@ -41,10 +43,10 @@ const MemoizedMarkdown = React.memo(
 
 export interface NoteCardProps {
 	note: Note;
-	onUpdate?: (id: string, content: string) => void;
-	onUpdateType?: (id: string, noteType: NoteType) => void;
-	onUpdateScope?: (id: string, scope: NoteScope) => void;
-	onToggleResolved?: (id: string) => void;
+	onUpdate?: (id: string, content: string) => void | Promise<void>;
+	onUpdateType?: (id: string, noteType: NoteType) => void | Promise<void>;
+	onUpdateScope?: (id: string, scope: NoteScope) => void | Promise<void>;
+	onToggleResolved?: (id: string) => void | Promise<void>;
 	onDelete?: (id: string) => void;
 	onInsert?: (content: string) => void;
 	dragHandleProps?: React.HTMLAttributes<HTMLDivElement>;
@@ -52,6 +54,8 @@ export interface NoteCardProps {
 	isDraft?: boolean;
 	hideScopeSelect?: boolean;
 	rightAction?: React.ReactNode;
+	openHref?: string;
+	openLabel?: string;
 }
 
 function NoteCardBase({
@@ -67,6 +71,8 @@ function NoteCardBase({
 	isDraft = false,
 	hideScopeSelect = false,
 	rightAction,
+	openHref,
+	openLabel,
 }: NoteCardProps) {
 	const { t, i18n } = useTranslation();
 	const planState = useUserStore((state) => state.plan);
@@ -76,6 +82,7 @@ function NoteCardBase({
 		SHARED_LIMITS.NOTE_LENGTH.FREE;
 
 	const [isEditing, setIsEditing] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 	const [editContent, setEditContent] = useState(note.content);
 	const [editType, setEditType] = useState<NoteType>(
 		(note.note_type as NoteType) || "info",
@@ -160,16 +167,23 @@ function NoteCardBase({
 		}
 	}, [note.content, isEditing]);
 
-	const handleSave = () => {
-		if (isOverLimit || !editContent.trim()) return;
-		if (onUpdate) onUpdate(note.id, editContent);
-		if (onUpdateType && editType !== note.note_type) {
-			onUpdateType(note.id, editType);
+	const handleSave = async () => {
+		if (isOverLimit || !editContent.trim() || isSaving) return;
+		setIsSaving(true);
+		try {
+			if (onUpdate) await onUpdate(note.id, editContent);
+			if (onUpdateType && editType !== note.note_type) {
+				await onUpdateType(note.id, editType);
+			}
+			if (onUpdateScope && editScope !== note.scope) {
+				await onUpdateScope(note.id, editScope);
+			}
+			setIsEditing(false);
+		} catch {
+			// エラー通知は親側ハンドラで行い、入力内容保護のため編集モードを維持する
+		} finally {
+			setIsSaving(false);
 		}
-		if (onUpdateScope && editScope !== note.scope) {
-			onUpdateScope(note.id, editScope);
-		}
-		setIsEditing(false);
 	};
 
 	const handleCancel = () => {
@@ -252,6 +266,7 @@ function NoteCardBase({
 								<Button
 									type="button"
 									onClick={handleCancel}
+									disabled={isSaving}
 									radius="full"
 									size="xs"
 									variant="ghost"
@@ -261,8 +276,8 @@ function NoteCardBase({
 								</Button>
 								<Button
 									type="button"
-									onClick={handleSave}
-									disabled={isOverLimit || !editContent.trim()}
+									onClick={() => void handleSave()}
+									disabled={isOverLimit || !editContent.trim() || isSaving}
 									radius="full"
 									size="xs"
 									variant="default"
@@ -330,7 +345,7 @@ function NoteCardBase({
 								if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
 									e.preventDefault();
 									if (editContent.trim() && !isOverLimit) {
-										handleSave();
+										void handleSave();
 									}
 								} else {
 									onKeyDown(e);
@@ -417,6 +432,18 @@ function NoteCardBase({
 									>
 										<ArrowLeft aria-hidden="true" className="w-3.5 h-3.5" />
 									</Button>
+								)}
+								{openHref && (
+									<CustomLink
+										href={openHref}
+										variant="ghost"
+										size="icon-sm"
+										radius="full"
+										title={openLabel || t("studio.openNote")}
+										aria-label={openLabel || t("studio.openNote")}
+									>
+										<ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
+									</CustomLink>
 								)}
 								{onUpdate && (
 									<Button
@@ -575,7 +602,9 @@ function arePropsEqual(prevProps: NoteCardProps, nextProps: NoteCardProps) {
 		prevProps.onToggleResolved === nextProps.onToggleResolved &&
 		prevProps.onDelete === nextProps.onDelete &&
 		prevProps.onInsert === nextProps.onInsert &&
-		prevProps.dragHandleProps === nextProps.dragHandleProps
+		prevProps.dragHandleProps === nextProps.dragHandleProps &&
+		prevProps.openHref === nextProps.openHref &&
+		prevProps.openLabel === nextProps.openLabel
 	);
 }
 

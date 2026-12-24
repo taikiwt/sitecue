@@ -288,7 +288,12 @@
 		"dragToReorder": "Drag to reorder",
 		"draftLabel": "Draft",
 		"editNote": "Edit Note",
-		"copyNote": "Copy note"
+		"copyNote": "Copy note",
+		"openNote": "Open note",
+		"openDraft": "Open draft",
+		"filterOutline": "Filter outline...",
+		"noOutlineFound": "No outline items found",
+		"noOutlineHint": "Add headings (#) or timestamps ([09:30]) to navigate."
 	},
 	"diaryStudio": {
 		"title": "Diary",

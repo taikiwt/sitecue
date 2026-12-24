@@ -1,12 +1,18 @@
 "use client";
 
-import type { Note } from "@sitecue/shared";
-import { fetchDraftsByDate, fetchNotesByDate } from "@sitecue/shared";
-import { useQuery } from "@tanstack/react-query";
+import type { Draft, Note, NoteType } from "@sitecue/shared";
+import {
+	buildNoteContextHref,
+	fetchDraftsByDate,
+	fetchNotesByDate,
+} from "@sitecue/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Calendar } from "lucide-react";
 import { Suspense } from "react";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useUpdateNote } from "@/hooks/useNotesQuery";
 import { createClient } from "@/utils/supabase/client";
 import NoteCard from "../../../studio/_components/NoteCard";
 
@@ -17,6 +23,8 @@ interface Props {
 
 export function DiaryMaterialsPane({ date, onInsert }: Props) {
 	const { t } = useTranslation();
+	const queryClient = useQueryClient();
+	const updateNoteMutation = useUpdateNote();
 	const { data: materials, isLoading } = useQuery({
 		queryKey: ["materials", date],
 		queryFn: async () => {
@@ -37,6 +45,66 @@ export function DiaryMaterialsPane({ date, onInsert }: Props) {
 	const notes = materials?.notes || [];
 	const drafts = materials?.drafts || [];
 	const hasMaterials = notes.length > 0 || drafts.length > 0;
+
+	const syncMaterialNoteCache = (updatedNote: Note) => {
+		queryClient.setQueryData<{ notes: Note[]; drafts: Draft[] }>(
+			["materials", date],
+			(old) => {
+				if (!old) return old;
+				return {
+					...old,
+					notes: old.notes.map((n) =>
+						n.id === updatedNote.id ? updatedNote : n,
+					),
+				};
+			},
+		);
+		void queryClient.invalidateQueries({ queryKey: ["materials", date] });
+	};
+
+	const handleUpdateNote = async (id: string, content: string) => {
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { content },
+			});
+			syncMaterialNoteCache(updated);
+		} catch (err) {
+			console.error("Failed to update diary material note:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
+		}
+	};
+
+	const handleUpdateNoteType = async (id: string, noteType: NoteType) => {
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { note_type: noteType },
+			});
+			syncMaterialNoteCache(updated);
+		} catch (err) {
+			console.error("Failed to update diary material note type:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
+		}
+	};
+
+	const handleToggleResolved = async (id: string) => {
+		const target = notes.find((n) => n.id === id);
+		if (!target) return;
+		try {
+			const updated = await updateNoteMutation.mutateAsync({
+				id,
+				updates: { is_resolved: !target.is_resolved },
+			});
+			syncMaterialNoteCache(updated);
+		} catch (err) {
+			console.error("Failed to toggle diary material note resolved:", err);
+			toast.error(t("toast.saveNoteFailed"));
+			throw err;
+		}
+	};
 
 	return (
 		<div className="w-full h-full flex flex-col overflow-hidden bg-base-surface">
@@ -94,7 +162,13 @@ export function DiaryMaterialsPane({ date, onInsert }: Props) {
 												<NoteCard
 													key={note.id}
 													note={note}
+													hideScopeSelect={true}
 													onInsert={undefined}
+													onUpdate={handleUpdateNote}
+													onUpdateType={handleUpdateNoteType}
+													onToggleResolved={handleToggleResolved}
+													openHref={buildNoteContextHref(note)}
+													openLabel={t("studio.openNote")}
 													showTimeOnly={true}
 												/>
 											))}
@@ -132,6 +206,8 @@ export function DiaryMaterialsPane({ date, onInsert }: Props) {
 													}
 													isDraft={true}
 													showTimeOnly={true}
+													openHref={`/studio/${draft.id}`}
+													openLabel={t("studio.openDraft")}
 													rightAction={
 														onInsert && (
 															<Button

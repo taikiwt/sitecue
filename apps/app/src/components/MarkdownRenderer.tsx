@@ -8,6 +8,7 @@ import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { InlineCopyButton } from "@/components/ui/inline-copy-button";
+import { DIARY_TIMESTAMP_LINE_REGEX } from "@/lib/markdownHeadings";
 import { cn } from "@/lib/utils";
 import "highlight.js/styles/github.css";
 
@@ -232,6 +233,7 @@ interface MarkdownRendererProps {
 	searchQuery?: string;
 	activeMatchIndex?: number;
 	onMatchCountChange?: (count: number) => void;
+	formatTimestamps?: boolean;
 }
 
 export default function MarkdownRenderer({
@@ -240,6 +242,7 @@ export default function MarkdownRenderer({
 	searchQuery = "",
 	activeMatchIndex = 0,
 	onMatchCountChange,
+	formatTimestamps = false,
 }: MarkdownRendererProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const processedContent = preserveBlankLines(content);
@@ -274,7 +277,106 @@ export default function MarkdownRenderer({
 			remarkPlugins={[remarkGfm, remarkBreaks]}
 			rehypePlugins={[rehypeHighlight]}
 			components={{
-				p: ({ children }) => <p>{withHighlight(children)}</p>,
+				p: ({ children }) => {
+					if (!formatTimestamps) {
+						return <p>{withHighlight(children)}</p>;
+					}
+					const childArray = React.Children.toArray(children);
+					const lines: React.ReactNode[][] = [[]];
+					for (const child of childArray) {
+						if (React.isValidElement(child) && child.type === "br") {
+							lines.push([]);
+						} else {
+							lines[lines.length - 1].push(child);
+						}
+					}
+
+					const hasTimestampLine = lines.some((lineNodes) =>
+						DIARY_TIMESTAMP_LINE_REGEX.test(extractText(lineNodes).trim()),
+					);
+					if (!hasTimestampLine) {
+						return <p>{withHighlight(children)}</p>;
+					}
+
+					type BodyLine = { id: string; nodes: React.ReactNode[] };
+					type BlockSegment =
+						| { kind: "timestamp"; value: string; key: string }
+						| { kind: "body"; lines: BodyLine[]; key: string };
+
+					const segments: BlockSegment[] = [];
+					lines.forEach((lineNodes, lineIdx) => {
+						const rawText = extractText(lineNodes).trim();
+						if (DIARY_TIMESTAMP_LINE_REGEX.test(rawText)) {
+							segments.push({
+								kind: "timestamp",
+								value: rawText,
+								key: `ts-${rawText}-${lineIdx}`,
+							});
+						} else {
+							const bodyLine: BodyLine = {
+								id: `line-${lineIdx}-${rawText.slice(0, 16)}`,
+								nodes: lineNodes,
+							};
+							const last = segments[segments.length - 1];
+							if (last && last.kind === "body") {
+								last.lines.push(bodyLine);
+							} else {
+								segments.push({
+									kind: "body",
+									lines: [bodyLine],
+									key: `body-${lineIdx}`,
+								});
+							}
+						}
+					});
+
+					return (
+						<>
+							{segments.map((segment) => {
+								if (segment.kind === "timestamp") {
+									return (
+										<div
+											key={segment.key}
+											data-outline-timestamp="true"
+											data-timestamp-value={segment.value}
+											className="not-prose scroll-mt-4 flex items-center gap-2.5 mt-6 mb-2 first:mt-0 select-none"
+										>
+											<span className="inline-flex items-center gap-1.5 rounded-full border border-base-border bg-base-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-action shrink-0">
+												<span
+													className="size-1.5 rounded-full bg-action/60"
+													aria-hidden="true"
+												/>
+												<span>{withHighlight(segment.value)}</span>
+											</span>
+											<span
+												className="h-px flex-1 bg-base-border/70"
+												aria-hidden="true"
+											/>
+										</div>
+									);
+								}
+
+								const hasContent = segment.lines.some(
+									(line) =>
+										extractText(line.nodes).trim().length > 0 ||
+										line.nodes.length > 0,
+								);
+								if (!hasContent) return null;
+
+								return (
+									<p key={segment.key} className="mt-1">
+										{segment.lines.map((line, idx) => (
+											<React.Fragment key={line.id}>
+												{idx > 0 && <br />}
+												{withHighlight(line.nodes)}
+											</React.Fragment>
+										))}
+									</p>
+								);
+							})}
+						</>
+					);
+				},
 				li: ({ children }) => <li>{withHighlight(children)}</li>,
 				h1: ({ children }) => renderHeading("h1", children),
 				h2: ({ children }) => renderHeading("h2", children),

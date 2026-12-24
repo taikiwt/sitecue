@@ -80,7 +80,8 @@ export async function fetchNotesByDate(
 		p_date: dateStr,
 	});
 	if (error) throw error;
-	return (data as Note[]) || [];
+	const notes = (data as Note[]) || [];
+	return notes.filter((note) => note.scope !== "draft" && !note.draft_id);
 }
 export async function fetchDraftsByDate(
 	supabase: SupabaseClient,

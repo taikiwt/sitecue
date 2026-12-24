@@ -1,6 +1,7 @@
 "use client";
 
-import type { Note } from "@sitecue/shared";
+import type { Note, NoteType } from "@sitecue/shared";
+import { buildNoteContextHref } from "@sitecue/shared";
 import { Check, Copy, FileJson, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
@@ -23,6 +24,9 @@ interface StudioMaterialsPaneProps {
 	onSearch: (e?: React.FormEvent) => Promise<void>;
 	searchResults: Note[];
 	isSearching: boolean;
+	onUpdateNote?: (id: string, content: string) => void | Promise<void>;
+	onUpdateNoteType?: (id: string, noteType: NoteType) => void | Promise<void>;
+	onToggleNoteResolved?: (id: string) => void | Promise<void>;
 }
 
 export default function StudioMaterialsPane({
@@ -31,6 +35,9 @@ export default function StudioMaterialsPane({
 	onSearch,
 	searchResults,
 	isSearching,
+	onUpdateNote,
+	onUpdateNoteType,
+	onToggleNoteResolved,
 }: StudioMaterialsPaneProps) {
 	const { t } = useTranslation();
 	const [isCopyOpen, setIsCopyOpen] = useState(false);
@@ -174,7 +181,15 @@ export default function StudioMaterialsPane({
 							) : (
 								notes.map((note) => (
 									<div key={note.id} className="min-w-0 w-full">
-										<NoteCard note={note} />
+										<NoteCard
+											note={note}
+											hideScopeSelect={true}
+											onUpdate={onUpdateNote}
+											onUpdateType={onUpdateNoteType}
+											onToggleResolved={onToggleNoteResolved}
+											openHref={buildNoteContextHref(note)}
+											openLabel={t("studio.openNote")}
+										/>
 									</div>
 								))
 							)}

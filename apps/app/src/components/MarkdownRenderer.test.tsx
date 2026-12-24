@@ -125,4 +125,29 @@ describe("MarkdownRenderer", () => {
 		const marks = container.querySelectorAll('mark[data-search-match="true"]');
 		expect(marks).toHaveLength(5);
 	});
+
+	it("formatTimestamps=true 時に単独行と remark-breaks 同居行の [HH:MM] に data-outline-timestamp='true' が付与され、false 時は付与されないこと", () => {
+		const diaryContent = "[09:30]\n朝のメモ\n\n[17:45]\n\n夕方のメモ";
+		const { container, rerender } = render(
+			<MarkdownRenderer content={diaryContent} formatTimestamps={false} />,
+		);
+		expect(
+			container.querySelectorAll('[data-outline-timestamp="true"]'),
+		).toHaveLength(0);
+
+		rerender(
+			<MarkdownRenderer
+				content={diaryContent}
+				formatTimestamps={true}
+				searchQuery="メモ"
+			/>,
+		);
+		const tsEls = container.querySelectorAll('[data-outline-timestamp="true"]');
+		expect(tsEls).toHaveLength(2);
+		expect(tsEls[0]).toHaveAttribute("data-timestamp-value", "[09:30]");
+		expect(tsEls[1]).toHaveAttribute("data-timestamp-value", "[17:45]");
+		expect(
+			container.querySelectorAll('mark[data-search-match="true"]'),
+		).toHaveLength(2);
+	});
 });

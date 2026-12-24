@@ -26,19 +26,32 @@ vi.mock("./_components/DiaryMaterialsPane", () => ({
 
 // CodeMirrorエディタのクラッシュを防ぐため textarea へ安全にモック化
 vi.mock("@/components/editor/StudioEditor", () => ({
-	StudioEditor: ({
-		value,
-		onChange,
-	}: {
-		value: string;
-		onChange: (v: string) => void;
-	}) =>
-		React.createElement("textarea", {
-			"data-testid": "mock-code-editor",
-			value,
-			onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
-				onChange(e.target.value),
-		}),
+	StudioEditor: React.forwardRef(
+		(
+			{
+				value,
+				onChange,
+			}: {
+				value: string;
+				onChange: (v: string) => void;
+			},
+			ref: React.ForwardedRef<{
+				scrollToPos: (pos: number) => void;
+				insertAtCursor: (text: string) => string | null;
+			}>,
+		) => {
+			React.useImperativeHandle(ref, () => ({
+				scrollToPos: vi.fn(),
+				insertAtCursor: () => null,
+			}));
+			return React.createElement("textarea", {
+				"data-testid": "mock-code-editor",
+				value,
+				onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+					onChange(e.target.value),
+			});
+		},
+	),
 }));
 
 describe("DiaryStudioClient - AppShell Asset Reuse Validation", () => {
