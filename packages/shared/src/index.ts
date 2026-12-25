@@ -3,6 +3,7 @@ export * from "./dal/diaries";
 export * from "./dal/drafts";
 export * from "./dal/notes";
 export * from "./dal/profiles";
+export * from "./dal/templates";
 export * from "./types/app";
 export * from "./types/database";
 export * from "./utils/limits";

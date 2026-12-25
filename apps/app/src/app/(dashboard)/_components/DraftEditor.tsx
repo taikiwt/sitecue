@@ -1,7 +1,13 @@
 "use client";
 
 import type { Draft, Note, Template } from "@sitecue/shared";
-import { APP_LIMITS, extractTags, searchMaterialNotes } from "@sitecue/shared";
+import {
+	APP_LIMITS,
+	extractTags,
+	fetchDraftReviewNotes,
+	searchMaterialNotes,
+} from "@sitecue/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronLeft, ChevronRight, PanelRight } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -30,6 +36,7 @@ import {
 import { InlineCopyButton } from "@/components/ui/inline-copy-button";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { useDraftHistory } from "@/hooks/useDraftHistory";
 import {
 	useCreateDraft,
@@ -78,6 +85,7 @@ export default function DraftEditor({
 	template,
 }: DraftEditorProps) {
 	const { t } = useTranslation();
+	const queryClient = useQueryClient();
 	const { data: fetchedDraft, isLoading: isDraftLoading } = useFetchDraft(
 		draftId,
 		initialDraft,
@@ -101,9 +109,7 @@ export default function DraftEditor({
 	const router = useRouter();
 	const supabase = createClient();
 	const editorRef = useRef<StudioEditorHandle>(null);
-	const mobileEditorRef = useRef<StudioEditorHandle>(null);
 	const previewRef = useRef<HTMLDivElement>(null);
-	const mobilePreviewRef = useRef<HTMLDivElement>(null);
 	const [isPreview, setIsPreview] = useState(false);
 
 	const initialTab = searchParams.get("tab");
@@ -119,9 +125,7 @@ export default function DraftEditor({
 	const handleSelectHeading = (item: HeadingItem) => {
 		const performScroll = () => {
 			if (isPreview) {
-				const container = isLargeDesktop
-					? previewRef.current
-					: mobilePreviewRef.current;
+				const container = previewRef.current;
 				const target = findOutlineHeadingElement(
 					container,
 					item,
@@ -132,7 +136,6 @@ export default function DraftEditor({
 				}
 			} else {
 				editorRef.current?.scrollToPos(item.pos);
-				mobileEditorRef.current?.scrollToPos(item.pos);
 			}
 		};
 
@@ -297,26 +300,16 @@ export default function DraftEditor({
 			setIsLoadingReview(false);
 			return;
 		}
-
 		const fetchReviewNotes = async () => {
 			try {
-				const { data, error } = await supabase
-					.from("sitecue_notes")
-					.select("*")
-					.eq("draft_id", targetDraftId)
-					.order("created_at", { ascending: false });
-
-				if (error) throw error;
-				if (data) {
-					setReviewNotes(data as Note[]);
-				}
+				const data = await fetchDraftReviewNotes(supabase, targetDraftId);
+				setReviewNotes(data);
 			} catch (error) {
 				console.error("Failed to fetch review notes:", error);
 			} finally {
 				setIsLoadingReview(false);
 			}
 		};
-
 		fetchReviewNotes();
 	}, [supabase, targetDraftId]);
 
@@ -412,9 +405,7 @@ export default function DraftEditor({
 
 	const handleAddNote = async (content: string, type: NoteType) => {
 		try {
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 
 			if (!user) throw new Error("User not authenticated");
 
@@ -498,10 +489,7 @@ export default function DraftEditor({
 
 	const handleInsertToEditor = (noteContent: string) => {
 		pushToHistory(content);
-		const activeEditor = isLargeDesktop
-			? editorRef.current
-			: mobileEditorRef.current;
-		const insertedContent = activeEditor?.insertAtCursor(noteContent, {
+		const insertedContent = editorRef.current?.insertAtCursor(noteContent, {
 			shouldFocus: !isPreview,
 		});
 		const nextContent =
@@ -596,9 +584,7 @@ export default function DraftEditor({
 		if (isOverLimit) return;
 		setStatus("saving");
 		try {
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("Not authenticated");
 
 			const metadata =
@@ -836,548 +822,318 @@ export default function DraftEditor({
 		</div>
 	);
 
-	return (
-		<div className="flex-1 h-full w-full flex flex-col min-h-0 relative">
-			{/* PC Layout (1024px+): useMediaQuery + CSS helper guard */}
-			<div
-				className={cn(
-					"w-full h-full min-h-0 hidden lg:flex",
-					isLargeDesktop ? "flex" : "hidden",
-				)}
-			>
-				<PanelGroup
-					className="flex-1 w-full h-full overflow-hidden bg-base-bg text-action"
-					orientation="horizontal"
-				>
-					<Panel
-						className="flex h-full flex-col overflow-hidden border-r border-base-border bg-base-bg"
-						defaultSize="65%"
-						minSize="30%"
-					>
-						<DraftEditorHeader
-							isSidebarOpen={isSidebarOpen}
-							canUndo={historyIndex > 0}
-							canRedo={historyIndex < historyLength - 1}
-							onUndo={handleUndo}
-							onRedo={handleRedo}
-							onSave={handleSave}
-							status={status}
-							hasDraftId={!!targetDraftId}
-							onSaveAsTemplate={() => setIsSaveTemplateDialogOpen(true)}
-							onDeleteDraft={handleDeleteDraft}
-							isOverLimit={isOverLimit}
-							isDirty={isDirty}
-							backHref="/notes?view=drafts"
-							onBack={handleBack}
-							createdAt={
-								savedDraftMeta.createdAt ?? activeDraft?.created_at ?? null
-							}
-							updatedAt={
-								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
-							}
-							isPreview={isPreview}
-							onTogglePreview={handleTogglePreview}
-						/>
+	const renderMainEditorColumn = () => (
+		<>
+			<DraftEditorHeader
+				isSidebarOpen={isSidebarOpen}
+				canUndo={historyIndex > 0}
+				canRedo={historyIndex < historyLength - 1}
+				onUndo={handleUndo}
+				onRedo={handleRedo}
+				onSave={handleSave}
+				status={status}
+				hasDraftId={!!targetDraftId}
+				onSaveAsTemplate={() => setIsSaveTemplateDialogOpen(true)}
+				onDeleteDraft={handleDeleteDraft}
+				isOverLimit={isOverLimit}
+				isDirty={isDirty}
+				backHref="/notes?view=drafts"
+				onBack={handleBack}
+				createdAt={savedDraftMeta.createdAt ?? activeDraft?.created_at ?? null}
+				updatedAt={savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null}
+				isPreview={isPreview}
+				onTogglePreview={handleTogglePreview}
+			/>
 
-						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
-							<div className="relative max-w-4xl mx-auto w-full flex flex-col gap-8">
-								{/* Metadata & Title Area */}
-								{renderTitleArea()}
+			<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
+				<div className="relative max-w-4xl mx-auto w-full flex flex-col gap-8">
+					{/* Metadata & Title Area */}
+					{renderTitleArea()}
 
-								{/* Editor Area */}
-								<div className="relative w-full pb-32">
-									<div className={cn(isPreview && "hidden")}>
-										<div className="absolute top-4 right-4 z-10">
-											<InlineCopyButton
-												text={content}
-												className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
-											/>
-										</div>
-										<Suspense
-											fallback={
-												<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-											}
-										>
-											<SWRBoundary
-												data={draftId ? activeDraft : activeTemplate || content}
-												isLoading={!!draftId && isDraftLoading && !activeDraft}
-												fallback={
-													<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-												}
-											>
-												{() => (
-													<StudioEditor
-														ref={editorRef}
-														value={content}
-														onChange={(val) => setContent(val)}
-														placeholder={t("studio.writeThoughts")}
-														isDirty={isDirty}
-														onGenerateHint={handleGenerateHint}
-													/>
-												)}
-											</SWRBoundary>
-										</Suspense>
-									</div>
-									{isPreview && renderPreviewContainer(previewRef)}
-									<div className="flex justify-between items-center pt-2 text-[10px] font-mono font-bold text-neutral-400">
-										<span className="text-sm font-medium text-neutral-500 uppercase tracking-widest">
-											{activeTemplate
-												? `${t("studio.templateLabel")}: ${activeTemplate.name}`
-												: ""}
-										</span>
-										{isNearLimit ? (
-											<span
-												className={cn(
-													isOverLimit ? "text-note-alert" : "text-note-idea",
-												)}
-											>
-												{charCount.toLocaleString()} /{" "}
-												{effectiveLimit.toLocaleString()} {t("common.chars")}
-											</span>
-										) : (
-											<span>
-												{charCount.toLocaleString()} {t("common.chars")}
-											</span>
-										)}
-									</div>
-								</div>
+					{/* Editor Area */}
+					<div className="relative w-full pb-32">
+						<div className={cn(isPreview && "hidden")}>
+							<div className="absolute top-4 right-4 z-10">
+								<InlineCopyButton
+									text={content}
+									className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
+								/>
 							</div>
+							<Suspense
+								fallback={<StudioEditorSkeleton hasDraftId={!!targetDraftId} />}
+							>
+								<SWRBoundary
+									data={draftId ? activeDraft : activeTemplate || content}
+									isLoading={!!draftId && isDraftLoading && !activeDraft}
+									fallback={
+										<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
+									}
+								>
+									{() => (
+										<StudioEditor
+											ref={editorRef}
+											value={content}
+											onChange={(val) => setContent(val)}
+											placeholder={t("studio.writeThoughts")}
+											isDirty={isDirty}
+											onGenerateHint={handleGenerateHint}
+										/>
+									)}
+								</SWRBoundary>
+							</Suspense>
 						</div>
-					</Panel>
-					<PanelResizeHandle className="w-1 bg-transparent hover:bg-neutral-200 active:bg-neutral-300 transition-colors cursor-col-resize" />
-					<Panel
-						className="flex h-full flex-col overflow-hidden bg-base-surface border-l border-base-border"
-						defaultSize="35%"
-						maxSize="50%"
-						minSize="360px"
-					>
-						<header className="border-b border-base-border p-2">
-							<div className="flex rounded-full bg-base-surface p-1">
-								<button
-									type="button"
-									onClick={() => updatePane("outline")}
+						{isPreview && renderPreviewContainer(previewRef)}
+						<div className="flex justify-between items-center pt-2 text-[10px] font-mono font-bold text-neutral-400">
+							<span className="text-sm font-medium text-neutral-500 uppercase tracking-widest">
+								{activeTemplate
+									? `${t("studio.templateLabel")}: ${activeTemplate.name}`
+									: ""}
+							</span>
+							{isNearLimit ? (
+								<span
 									className={cn(
-										"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-										activePane === "outline"
-											? "bg-action text-action-text shadow-sm"
-											: "text-neutral-500 hover-safe:text-action",
+										isOverLimit ? "text-note-alert" : "text-note-idea",
 									)}
 								>
-									{t("studio.outline")}
-								</button>
-								<button
-									type="button"
-									onClick={() => updatePane("review")}
-									className={cn(
-										"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-										activePane === "review"
-											? "bg-action text-action-text shadow-sm"
-											: "text-neutral-500 hover-safe:text-action",
-									)}
-								>
-									{t("studio.review")}
-								</button>
-								<button
-									type="button"
-									onClick={() => updatePane("materials")}
-									className={cn(
-										"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-										activePane === "materials"
-											? "bg-action text-action-text shadow-sm"
-											: "text-neutral-500 hover-safe:text-action",
-									)}
-								>
-									{t("studio.materials")}
-								</button>
-							</div>
-						</header>
-
-						{/* Tab Content */}
-						<div className="flex-1 overflow-hidden">
-							{activePane === "outline" ? (
-								<StudioOutlinePane
-									content={content}
-									onSelectHeading={handleSelectHeading}
-								/>
-							) : activePane === "review" ? (
-								<StudioReviewPane
-									reviewNotes={reviewNotes}
-									isLoadingReview={isLoadingReview}
-									draftTitle={title}
-									draftContent={content}
-									onAddNote={handleAddNote}
-									onUpdateNote={handleUpdateNote}
-									onUpdateNoteType={handleUpdateNoteType}
-									onToggleNoteResolved={handleToggleNoteResolved}
-									onDeleteNote={handleDeleteNote}
-									onDeleteAllNotes={handleDeleteAllNotes}
-									onReorderNotes={handleReorderNotes}
-									onInsertToEditor={handleInsertToEditor}
-									onWeave={handleWeave}
-									isWeaving={isWeaving}
-									onGenerateReview={handleGenerateReview}
-									isGeneratingReview={isGeneratingReview}
-								/>
+									{charCount.toLocaleString()} /{" "}
+									{effectiveLimit.toLocaleString()} {t("common.chars")}
+								</span>
 							) : (
-								<StudioMaterialsPane
-									searchKeyword={searchKeyword}
-									onSearchKeywordChange={setSearchKeyword}
-									onSearch={handleSearch}
-									searchResults={searchResults}
-									isSearching={isSearching}
-									onUpdateNote={handleUpdateMaterialNote}
-									onUpdateNoteType={handleUpdateMaterialNoteType}
-									onToggleNoteResolved={handleToggleMaterialNoteResolved}
-								/>
+								<span>
+									{charCount.toLocaleString()} {t("common.chars")}
+								</span>
 							)}
-						</div>
-					</Panel>
-				</PanelGroup>
-			</div>
-
-			{/* Mobile/Tablet Layout (<1024px): useMediaQuery + CSS helper guard */}
-			<div
-				className={cn(
-					"w-full h-full min-h-0 lg:hidden",
-					!isLargeDesktop ? "flex flex-col" : "hidden",
-				)}
-			>
-				<div className="flex-grow w-full h-full flex relative overflow-hidden bg-base-bg text-action">
-					{/* 左ペイン: メインエディタ */}
-					<div className="h-full w-full flex flex-col overflow-hidden min-w-0 bg-base-bg">
-						<DraftEditorHeader
-							isSidebarOpen={isSidebarOpen}
-							canUndo={historyIndex > 0}
-							canRedo={historyIndex < historyLength - 1}
-							onUndo={handleUndo}
-							onRedo={handleRedo}
-							onSave={handleSave}
-							status={status}
-							hasDraftId={!!targetDraftId}
-							onSaveAsTemplate={() => setIsSaveTemplateDialogOpen(true)}
-							onDeleteDraft={handleDeleteDraft}
-							isOverLimit={isOverLimit}
-							isDirty={isDirty}
-							backHref="/notes?view=drafts"
-							onBack={handleBack}
-							createdAt={
-								savedDraftMeta.createdAt ?? activeDraft?.created_at ?? null
-							}
-							updatedAt={
-								savedDraftMeta.updatedAt ?? activeDraft?.updated_at ?? null
-							}
-							isPreview={isPreview}
-							onTogglePreview={handleTogglePreview}
-						/>
-
-						<div className="flex-1 overflow-y-auto px-4 py-8 md:px-8 md:py-10">
-							<div className="relative max-w-4xl mx-auto w-full flex flex-col gap-8">
-								{/* Metadata & Title Area */}
-								{renderTitleArea()}
-
-								{/* Editor Area */}
-								<div className="relative w-full pb-32">
-									<div className={cn(isPreview && "hidden")}>
-										<div className="absolute top-4 right-4 z-10">
-											<InlineCopyButton
-												text={content}
-												className="bg-white/80 backdrop-blur shadow-sm border border-neutral-100"
-											/>
-										</div>
-										<Suspense
-											fallback={
-												<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-											}
-										>
-											<SWRBoundary
-												data={draftId ? activeDraft : activeTemplate || content}
-												isLoading={!!draftId && isDraftLoading && !activeDraft}
-												fallback={
-													<StudioEditorSkeleton hasDraftId={!!targetDraftId} />
-												}
-											>
-												{() => (
-													<StudioEditor
-														ref={mobileEditorRef}
-														value={content}
-														onChange={(val) => setContent(val)}
-														placeholder="Write down your thoughts..."
-														isDirty={isDirty}
-														onGenerateHint={handleGenerateHint}
-													/>
-												)}
-											</SWRBoundary>
-										</Suspense>
-									</div>
-									{isPreview && renderPreviewContainer(mobilePreviewRef)}
-									<div className="flex justify-between items-center pt-2 text-[10px] font-mono font-bold text-neutral-400">
-										<span className="text-sm font-medium text-neutral-500 uppercase tracking-widest">
-											{activeTemplate
-												? `${t("studio.templateLabel")}: ${activeTemplate.name}`
-												: ""}
-										</span>
-										{isNearLimit ? (
-											<span
-												className={cn(
-													isOverLimit ? "text-note-alert" : "text-note-idea",
-												)}
-											>
-												{charCount.toLocaleString()} /{" "}
-												{effectiveLimit.toLocaleString()} chars
-											</span>
-										) : (
-											<span>{charCount.toLocaleString()} chars</span>
-										)}
-									</div>
-								</div>
-							</div>
 						</div>
 					</div>
+				</div>
+			</div>
+		</>
+	);
 
-					{isTabletPortrait &&
-						(isPanelOpen ? (
-							/* 展開時：邪魔にならないよう文字を排除し、アイコン単体の物理的正円（size-10）を死守 */
-							<button
-								type="button"
-								onClick={togglePanel}
-								className="fixed right-[380px] md:right-[400px] -mr-5 top-1/2 -translate-y-1/2 z-40 size-10 rounded-full bg-base-surface border border-base-border shadow-md text-neutral-400 hover:text-action transition-all flex items-center justify-center select-none cursor-pointer active:bg-action active:text-action-text active:border-action"
-								title={t("studio.closeRightPanel")}
-							>
-								<ChevronRight className="w-5 h-5 shrink-0" aria-hidden="true" />
-							</button>
-						) : (
-							/* 閉鎖時：横幅を w-[80px] に拡張、フォントサイズを text-xs (12px) に引き上げて視認性を最大化 */
-							<button
-								type="button"
-								onClick={togglePanel}
-								className="fixed right-0 top-1/2 -translate-y-1/2 z-40 w-[80px] h-[160px] rounded-l-full bg-base-surface border border-base-border border-r-0 shadow-md text-neutral-400 hover:text-action transition-all flex items-center justify-center gap-1 pl-2 select-none cursor-pointer group/knob active:bg-action active:text-action-text active:border-action"
-								title={t("studio.openPanel")}
-							>
-								<ChevronLeft
-									className="w-5 h-5 shrink-0 transition-transform group-hover/knob:-translate-x-0.5"
-									aria-hidden="true"
-								/>
-								<div className="flex flex-col text-left font-mono text-xs font-black uppercase tracking-tight leading-none text-neutral-500 group-active:text-action-text">
-									<span>{t("studio.openPanelShort")}</span>
-								</div>
-							</button>
-						))}
+	const renderRightPaneTabs = () => (
+		<div className="flex rounded-full bg-base-surface p-1">
+			<button
+				type="button"
+				onClick={() => updatePane("outline")}
+				className={cn(
+					"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+					activePane === "outline"
+						? "bg-action text-action-text shadow-sm"
+						: "text-neutral-500 hover-safe:text-action",
+				)}
+			>
+				{t("studio.outline")}
+			</button>
+			<button
+				type="button"
+				onClick={() => updatePane("review")}
+				className={cn(
+					"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+					activePane === "review"
+						? "bg-action text-action-text shadow-sm"
+						: "text-neutral-500 hover-safe:text-action",
+				)}
+			>
+				{t("studio.review")}
+			</button>
+			<button
+				type="button"
+				onClick={() => updatePane("materials")}
+				className={cn(
+					"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+					activePane === "materials"
+						? "bg-action text-action-text shadow-sm"
+						: "text-neutral-500 hover-safe:text-action",
+				)}
+			>
+				{t("studio.materials")}
+			</button>
+		</div>
+	);
 
-					{/* 右ペイン (Tablet width = 380px/400px, absolute overlay) */}
-					{isTabletPortrait && (
-						<div
-							className={cn(
-								"absolute right-0 top-0 bottom-0 z-30 w-[380px] md:w-[400px] bg-base-surface border-l border-base-border shadow-2xl transition-transform duration-300 ease-in-out flex flex-col overflow-hidden",
-								isPanelOpen
-									? "translate-x-0"
-									: "translate-x-full pointer-events-none",
-							)}
+	const renderRightPaneContent = () =>
+		activePane === "outline" ? (
+			<StudioOutlinePane
+				content={content}
+				onSelectHeading={handleSelectHeading}
+			/>
+		) : activePane === "review" ? (
+			<StudioReviewPane
+				reviewNotes={reviewNotes}
+				isLoadingReview={isLoadingReview}
+				draftTitle={title}
+				draftContent={content}
+				onAddNote={handleAddNote}
+				onUpdateNote={handleUpdateNote}
+				onUpdateNoteType={handleUpdateNoteType}
+				onToggleNoteResolved={handleToggleNoteResolved}
+				onDeleteNote={handleDeleteNote}
+				onDeleteAllNotes={handleDeleteAllNotes}
+				onReorderNotes={handleReorderNotes}
+				onInsertToEditor={handleInsertToEditor}
+				onWeave={handleWeave}
+				isWeaving={isWeaving}
+				onGenerateReview={handleGenerateReview}
+				isGeneratingReview={isGeneratingReview}
+			/>
+		) : (
+			<StudioMaterialsPane
+				searchKeyword={searchKeyword}
+				onSearchKeywordChange={setSearchKeyword}
+				onSearch={handleSearch}
+				searchResults={searchResults}
+				isSearching={isSearching}
+				onUpdateNote={handleUpdateMaterialNote}
+				onUpdateNoteType={handleUpdateMaterialNoteType}
+				onToggleNoteResolved={handleToggleMaterialNoteResolved}
+			/>
+		);
+
+	return (
+		<div className="flex-1 h-full w-full flex flex-col min-h-0 relative">
+			{isLargeDesktop ? (
+				<div className="w-full h-full min-h-0 hidden lg:flex">
+					<PanelGroup
+						className="flex-1 w-full h-full overflow-hidden bg-base-bg text-action"
+						orientation="horizontal"
+					>
+						<Panel
+							className="flex h-full flex-col overflow-hidden border-r border-base-border bg-base-bg"
+							defaultSize="65%"
+							minSize="30%"
+						>
+							{renderMainEditorColumn()}
+						</Panel>
+						<PanelResizeHandle className="w-1 bg-transparent hover:bg-neutral-200 active:bg-neutral-300 transition-colors cursor-col-resize" />
+						<Panel
+							className="flex h-full flex-col overflow-hidden bg-base-surface border-l border-base-border"
+							defaultSize="35%"
+							maxSize="50%"
+							minSize="360px"
 						>
 							<header className="border-b border-base-border p-2">
-								<div className="flex rounded-full bg-base-surface p-1">
-									<button
-										type="button"
-										onClick={() => updatePane("outline")}
-										className={cn(
-											"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-											activePane === "outline"
-												? "bg-action text-action-text shadow-sm"
-												: "text-neutral-500 hover-safe:text-action",
-										)}
-									>
-										{t("studio.outline")}
-									</button>
-									<button
-										type="button"
-										onClick={() => updatePane("review")}
-										className={cn(
-											"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-											activePane === "review"
-												? "bg-action text-action-text shadow-sm"
-												: "text-neutral-500 hover-safe:text-action",
-										)}
-									>
-										{t("studio.review")}
-									</button>
-									<button
-										type="button"
-										onClick={() => updatePane("materials")}
-										className={cn(
-											"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-											activePane === "materials"
-												? "bg-action text-action-text shadow-sm"
-												: "text-neutral-500 hover-safe:text-action",
-										)}
-									>
-										{t("studio.materials")}
-									</button>
-								</div>
+								{renderRightPaneTabs()}
 							</header>
-
-							{/* Tab Content */}
 							<div className="flex-1 overflow-hidden">
-								{activePane === "outline" ? (
-									<StudioOutlinePane
-										content={content}
-										onSelectHeading={handleSelectHeading}
-									/>
-								) : activePane === "review" ? (
-									<StudioReviewPane
-										reviewNotes={reviewNotes}
-										isLoadingReview={isLoadingReview}
-										draftTitle={title}
-										draftContent={content}
-										onAddNote={handleAddNote}
-										onUpdateNote={handleUpdateNote}
-										onUpdateNoteType={handleUpdateNoteType}
-										onToggleNoteResolved={handleToggleNoteResolved}
-										onDeleteNote={handleDeleteNote}
-										onDeleteAllNotes={handleDeleteAllNotes}
-										onReorderNotes={handleReorderNotes}
-										onInsertToEditor={handleInsertToEditor}
-										onWeave={handleWeave}
-										isWeaving={isWeaving}
-										onGenerateReview={handleGenerateReview}
-										isGeneratingReview={isGeneratingReview}
-									/>
-								) : (
-									<StudioMaterialsPane
-										searchKeyword={searchKeyword}
-										onSearchKeywordChange={setSearchKeyword}
-										onSearch={handleSearch}
-										searchResults={searchResults}
-										isSearching={isSearching}
-										onUpdateNote={handleUpdateMaterialNote}
-										onUpdateNoteType={handleUpdateMaterialNoteType}
-										onToggleNoteResolved={handleToggleMaterialNoteResolved}
-									/>
-								)}
+								{renderRightPaneContent()}
 							</div>
+						</Panel>
+					</PanelGroup>
+				</div>
+			) : (
+				<div className="w-full h-full min-h-0 flex flex-col lg:hidden">
+					<div className="flex-grow w-full h-full flex relative overflow-hidden bg-base-bg text-action">
+						{/* 左ペイン: メインエディタ */}
+						<div className="h-full w-full flex flex-col overflow-hidden min-w-0 bg-base-bg">
+							{renderMainEditorColumn()}
+						</div>
+
+						{isTabletPortrait &&
+							(isPanelOpen ? (
+								/* 展開時：邪魔にならないよう文字を排除し、アイコン単体の物理的正円（size-10）を死守 */
+								<button
+									type="button"
+									onClick={togglePanel}
+									className="fixed right-[380px] md:right-[400px] -mr-5 top-1/2 -translate-y-1/2 z-40 size-10 rounded-full bg-base-surface border border-base-border shadow-md text-neutral-400 hover:text-action transition-all flex items-center justify-center select-none cursor-pointer active:bg-action active:text-action-text active:border-action"
+									title={t("studio.closeRightPanel")}
+								>
+									<ChevronRight
+										className="w-5 h-5 shrink-0"
+										aria-hidden="true"
+									/>
+								</button>
+							) : (
+								/* 閉鎖時：横幅を w-[80px] に拡張、フォントサイズを text-xs (12px) に引き上げて視認性を最大化 */
+								<button
+									type="button"
+									onClick={togglePanel}
+									className="fixed right-0 top-1/2 -translate-y-1/2 z-40 w-[80px] h-[160px] rounded-l-full bg-base-surface border border-base-border border-r-0 shadow-md text-neutral-400 hover:text-action transition-all flex items-center justify-center gap-1 pl-2 select-none cursor-pointer group/knob active:bg-action active:text-action-text active:border-action"
+									title={t("studio.openPanel")}
+								>
+									<ChevronLeft
+										className="w-5 h-5 shrink-0 transition-transform group-hover/knob:-translate-x-0.5"
+										aria-hidden="true"
+									/>
+									<div className="flex flex-col text-left font-mono text-xs font-black uppercase tracking-tight leading-none text-neutral-500 group-active:text-action-text">
+										<span>{t("studio.openPanelShort")}</span>
+									</div>
+								</button>
+							))}
+
+						{/* 右ペイン (Tablet width = 380px/400px, absolute overlay) */}
+						{isTabletPortrait && (
+							<div
+								className={cn(
+									"absolute right-0 top-0 bottom-0 z-30 w-[380px] md:w-[400px] bg-base-surface border-l border-base-border shadow-2xl transition-transform duration-300 ease-in-out flex flex-col overflow-hidden",
+									isPanelOpen
+										? "translate-x-0"
+										: "translate-x-full pointer-events-none",
+								)}
+							>
+								<header className="border-b border-base-border p-2">
+									{renderRightPaneTabs()}
+								</header>
+
+								{/* Tab Content */}
+								<div className="flex-1 overflow-hidden">
+									{renderRightPaneContent()}
+								</div>
+							</div>
+						)}
+					</div>
+
+					{/* Floating Mobile Trigger */}
+					{!isDesktop && (
+						<div className="fixed bottom-6 right-6 z-50">
+							<Drawer
+								open={isMobileDrawerOpen}
+								onOpenChange={setIsMobileDrawerOpen}
+							>
+								<DrawerTrigger asChild>
+									<button
+										type="button"
+										className="flex h-14 items-center justify-center gap-2 rounded-full bg-action px-6 text-action-text shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+									>
+										<PanelRight className="h-5 w-5" aria-hidden="true" />
+										<span className="text-sm font-bold">
+											{t("studio.panel")}
+										</span>
+									</button>
+								</DrawerTrigger>
+								<DrawerContent className="!mt-0 !h-[100dvh] !max-h-none rounded-t-2xl rounded-b-none p-0 flex flex-col overflow-hidden bg-base-bg border-none">
+									<DrawerHeader className="sr-only">
+										<DrawerTitle>Weave Studio</DrawerTitle>
+										<DrawerDescription>
+											Access AI Weave and Materials
+										</DrawerDescription>
+									</DrawerHeader>
+
+									{/* Mobile Header with Back Button */}
+									<div className="shrink-0 flex flex-col px-4 pt-2 pb-3 border-b border-base-border mt-2 bg-base-bg">
+										<div className="flex items-center mb-3">
+											<Button
+												onClick={() => setIsMobileDrawerOpen(false)}
+												type="button"
+												variant="ghost"
+												className="gap-2 px-2 -ml-2 text-action hover-safe:bg-base-surface cursor-pointer"
+											>
+												<ArrowLeft aria-hidden="true" className="w-5 h-5" />
+												{t("studio.editor")}
+											</Button>
+										</div>
+										{/* Tab Navigation */}
+										{renderRightPaneTabs()}
+									</div>
+
+									<div className="flex-1 overflow-hidden">
+										{renderRightPaneContent()}
+									</div>
+								</DrawerContent>
+							</Drawer>
 						</div>
 					)}
 				</div>
-
-				{/* Floating Mobile Trigger */}
-				{!isDesktop && (
-					<div className="fixed bottom-6 right-6 z-50">
-						<Drawer
-							open={isMobileDrawerOpen}
-							onOpenChange={setIsMobileDrawerOpen}
-						>
-							<DrawerTrigger asChild>
-								<button
-									type="button"
-									className="flex h-14 items-center justify-center gap-2 rounded-full bg-action px-6 text-action-text shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-								>
-									<PanelRight className="h-5 w-5" aria-hidden="true" />
-									<span className="text-sm font-bold">{t("studio.panel")}</span>
-								</button>
-							</DrawerTrigger>
-							<DrawerContent className="!mt-0 !h-[100dvh] !max-h-none rounded-t-2xl rounded-b-none p-0 flex flex-col overflow-hidden bg-base-bg border-none">
-								<DrawerHeader className="sr-only">
-									<DrawerTitle>Weave Studio</DrawerTitle>
-									<DrawerDescription>
-										Access AI Weave and Materials
-									</DrawerDescription>
-								</DrawerHeader>
-
-								{/* Mobile Header with Back Button */}
-								<div className="shrink-0 flex flex-col px-4 pt-2 pb-3 border-b border-base-border mt-2 bg-base-bg">
-									<div className="flex items-center mb-3">
-										<Button
-											onClick={() => setIsMobileDrawerOpen(false)}
-											type="button"
-											variant="ghost"
-											className="gap-2 px-2 -ml-2 text-action hover-safe:bg-base-surface cursor-pointer"
-										>
-											<ArrowLeft aria-hidden="true" className="w-5 h-5" />
-											{t("studio.editor")}
-										</Button>
-									</div>
-									{/* Tab Navigation */}
-									<div className="flex rounded-full bg-base-surface p-1">
-										<button
-											type="button"
-											onClick={() => updatePane("outline")}
-											className={cn(
-												"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-												activePane === "outline"
-													? "bg-action text-action-text shadow-sm"
-													: "text-neutral-500 hover-safe:text-action",
-											)}
-										>
-											{t("studio.outline")}
-										</button>
-										<button
-											type="button"
-											onClick={() => updatePane("review")}
-											className={cn(
-												"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-												activePane === "review"
-													? "bg-action text-action-text shadow-sm"
-													: "text-neutral-500 hover-safe:text-action",
-											)}
-										>
-											{t("studio.review")}
-										</button>
-										<button
-											type="button"
-											onClick={() => updatePane("materials")}
-											className={cn(
-												"flex-1 rounded-full py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-												activePane === "materials"
-													? "bg-action text-action-text shadow-sm"
-													: "text-neutral-500 hover-safe:text-action",
-											)}
-										>
-											{t("studio.materials")}
-										</button>
-									</div>
-								</div>
-
-								<div className="flex-1 overflow-hidden">
-									{activePane === "outline" ? (
-										<StudioOutlinePane
-											content={content}
-											onSelectHeading={handleSelectHeading}
-										/>
-									) : activePane === "review" ? (
-										<StudioReviewPane
-											reviewNotes={reviewNotes}
-											isLoadingReview={isLoadingReview}
-											draftTitle={title}
-											draftContent={content}
-											onAddNote={handleAddNote}
-											onUpdateNote={handleUpdateNote}
-											onUpdateNoteType={handleUpdateNoteType}
-											onToggleNoteResolved={handleToggleNoteResolved}
-											onDeleteNote={handleDeleteNote}
-											onDeleteAllNotes={handleDeleteAllNotes}
-											onReorderNotes={handleReorderNotes}
-											onInsertToEditor={handleInsertToEditor}
-											onWeave={handleWeave}
-											isWeaving={isWeaving}
-											onGenerateReview={handleGenerateReview}
-											isGeneratingReview={isGeneratingReview}
-										/>
-									) : (
-										<StudioMaterialsPane
-											searchKeyword={searchKeyword}
-											onSearchKeywordChange={setSearchKeyword}
-											onSearch={handleSearch}
-											searchResults={searchResults}
-											isSearching={isSearching}
-											onUpdateNote={handleUpdateMaterialNote}
-											onUpdateNoteType={handleUpdateMaterialNoteType}
-											onToggleNoteResolved={handleToggleMaterialNoteResolved}
-										/>
-									)}
-								</div>
-							</DrawerContent>
-						</Drawer>
-					</div>
-				)}
-			</div>
+			)}
 
 			<SaveAsTemplateDialog
 				isOpen={isSaveTemplateDialogOpen}

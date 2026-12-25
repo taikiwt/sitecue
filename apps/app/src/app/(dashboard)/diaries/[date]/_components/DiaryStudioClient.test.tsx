@@ -222,6 +222,18 @@ describe("DiaryStudioClient", () => {
 		fireEvent.click(tsBtn);
 		expect(mockScrollToPos).toHaveBeenCalled();
 	});
+
+	it("StudioEditor が二重マウントされず1セットのみ描画されること", () => {
+		setup({
+			user_id: "u1",
+			date: "2026-06-28",
+			content: "Single mount verification",
+			topics: [],
+			created_at: "",
+			updated_at: "",
+		});
+		expect(screen.getAllByTestId("mock-editor")).toHaveLength(1);
+	});
 });
 
 describe("DiaryStudioClient - キャッシュ型不整合修復検証", () => {

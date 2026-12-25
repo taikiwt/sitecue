@@ -15,6 +15,7 @@ import {
 	softDeleteNoteEntity,
 	softDeleteNotesEntity,
 	updateNoteEntity,
+	upsertNotesEntity,
 	type ViewScope,
 } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -274,18 +275,11 @@ export function useFetchNoteContents() {
 
 export function useUpsertNotes() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: async (notes: Partial<Note>[]) => {
 			if (notes.length === 0) return [];
 			const supabase = createClient();
-			const { data, error } = await supabase
-				.from("sitecue_notes")
-				.upsert(notes)
-				.select();
-
-			if (error) throw error;
-			return data as Note[];
+			return await upsertNotesEntity(supabase, notes);
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });

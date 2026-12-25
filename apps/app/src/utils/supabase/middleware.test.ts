@@ -82,4 +82,23 @@ describe("updateSession Middleware", () => {
 		expect(res.status).toBe(200);
 		expect(res.headers.get("location")).toBeNull();
 	});
+
+	it("未認証であっても /manifest.webmanifest および /sw.js へのアクセスはリダイレクトせず通過させること", async () => {
+		const manifestReq = new NextRequest(
+			"http://127.0.0.1:3000/manifest.webmanifest",
+			{
+				headers: { host: "127.0.0.1:3000" },
+			},
+		);
+		const manifestRes = await updateSession(manifestReq);
+		expect(manifestRes.status).toBe(200);
+		expect(manifestRes.headers.get("location")).toBeNull();
+
+		const swReq = new NextRequest("http://127.0.0.1:3000/sw.js", {
+			headers: { host: "127.0.0.1:3000" },
+		});
+		const swRes = await updateSession(swReq);
+		expect(swRes.status).toBe(200);
+		expect(swRes.headers.get("location")).toBeNull();
+	});
 });

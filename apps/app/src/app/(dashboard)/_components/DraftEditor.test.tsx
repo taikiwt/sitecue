@@ -57,6 +57,7 @@ vi.mock("@/utils/supabase/client", () => {
 		from: vi.fn((table: string) => ({
 			select: vi.fn().mockReturnThis(),
 			eq: vi.fn().mockReturnThis(),
+			is: vi.fn().mockReturnThis(),
 			order: vi.fn().mockImplementation(() =>
 				Promise.resolve({
 					data: table === "sitecue_notes" ? mockReviewNotesData : [],
@@ -574,6 +575,50 @@ describe("DraftEditor - Preview Mode & Outline Jump", () => {
 			);
 
 			expect(screen.getByRole("button", { name: "Panel" })).toBeInTheDocument();
+		} finally {
+			window.matchMedia = originalMatchMedia;
+		}
+	});
+
+	it("PC表示・モバイル表示のいずれでも StudioEditor が二重マウントされず1セットのみ描画されること", () => {
+		const originalMatchMedia = window.matchMedia;
+		try {
+			// 1. PC (1024px+)
+			window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+				matches: query.includes("1024px") || query.includes("768px"),
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			}));
+			const { unmount } = render(
+				<QueryClientProvider client={createTestQueryClient()}>
+					<DraftEditor initialDraft={mockDraft} />
+				</QueryClientProvider>,
+			);
+			expect(screen.getAllByTestId("codemirror-mock")).toHaveLength(1);
+			unmount();
+
+			// 2. Mobile (<768px)
+			window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+				matches: false,
+				media: query,
+				onchange: null,
+				addListener: vi.fn(),
+				removeListener: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				dispatchEvent: vi.fn(),
+			}));
+			render(
+				<QueryClientProvider client={createTestQueryClient()}>
+					<DraftEditor initialDraft={mockDraft} />
+				</QueryClientProvider>,
+			);
+			expect(screen.getAllByTestId("codemirror-mock")).toHaveLength(1);
 		} finally {
 			window.matchMedia = originalMatchMedia;
 		}

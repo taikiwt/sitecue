@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	deleteNoteEntity,
+	fetchDraftReviewNotes,
 	fetchExtensionFavoriteMetadatas,
 	fetchExtensionInboxMetadatas,
 	fetchExtensionNoteMetadatas,
@@ -12,6 +13,7 @@ import {
 	softDeleteNoteEntity,
 	softDeleteNotesEntity,
 	updateNoteEntity,
+	upsertNotesEntity,
 } from "./notes";
 
 // biome-ignore lint/suspicious/noExplicitAny: モック構築用
@@ -173,6 +175,48 @@ describe("Shared DAL: notes", () => {
 		});
 		expect(mockEq).toHaveBeenCalledWith("id", "note-1");
 		expect(res.deleted_at).toBeNull();
+	});
+
+	it("fetchDraftReviewNotes が draft_id 一致かつ deleted_at IS NULL で作成日時降順に取得すること", async () => {
+		const mockData = [{ id: "rev-1", draft_id: "draft-1", deleted_at: null }];
+		const mockOrder = vi
+			.fn()
+			.mockResolvedValue({ data: mockData, error: null });
+		const mockIs = vi.fn().mockReturnValue({ order: mockOrder });
+		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
+		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
+		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
+		const supabase: AnyClient = { from: mockFrom };
+
+		const res = await fetchDraftReviewNotes(supabase, "draft-1");
+
+		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
+		expect(mockSelect).toHaveBeenCalledWith("*");
+		expect(mockEq).toHaveBeenCalledWith("draft_id", "draft-1");
+		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });
+		expect(res).toEqual(mockData);
+	});
+
+	it("upsertNotesEntity が空配列時に早期リターンし、非空時に upsert().select() を実行すること", async () => {
+		const mockSelect = vi
+			.fn()
+			.mockResolvedValue({ data: [{ id: "n-1" }], error: null });
+		const mockUpsert = vi.fn().mockReturnValue({ select: mockSelect });
+		const mockFrom = vi.fn().mockReturnValue({ upsert: mockUpsert });
+		const supabase: AnyClient = { from: mockFrom };
+
+		expect(await upsertNotesEntity(supabase, [])).toEqual([]);
+		expect(mockFrom).not.toHaveBeenCalled();
+
+		const res = await upsertNotesEntity(supabase, [
+			{ id: "n-1", content: "updated" },
+		]);
+		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
+		expect(mockUpsert).toHaveBeenCalledWith([
+			{ id: "n-1", content: "updated" },
+		]);
+		expect(res).toEqual([{ id: "n-1" }]);
 	});
 });
 
