@@ -1,8 +1,17 @@
 /** @vitest-environment jsdom */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { updateNoteEntity } from "@sitecue/shared";
+import {
+	type InfiniteData,
+	QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Note } from "@/app/(dashboard)/notes/types";
+import type {
+	Note,
+	NoteDomainSummary,
+	NotesListPageResult,
+} from "@/app/(dashboard)/notes/types";
 import { createClient } from "@/utils/supabase/client";
 import { DASHBOARD_QUERY_KEY } from "./useDashboardQuery";
 import {
@@ -10,6 +19,7 @@ import {
 	TRASH_NOTES_QUERY_KEY,
 	useCreateNote,
 	useDeleteNote,
+	useFetchNote,
 	useFetchNoteContents,
 	useFetchNotes,
 	useSearchNotes,
@@ -78,6 +88,24 @@ vi.mock("@sitecue/shared", async (importOriginal) => {
 			draft_id: null,
 			tags: [],
 		}),
+		fetchNoteById: vi.fn().mockResolvedValue({
+			id: "note-1",
+			user_id: "user-1",
+			url_pattern: "",
+			scope: "inbox",
+			note_type: "info",
+			content: "Fetched Detail Content",
+			is_pinned: false,
+			is_resolved: false,
+			is_favorite: false,
+			is_expanded: false,
+			sort_order: 0,
+			created_at: "2026-07-28T00:00:00Z",
+			updated_at: "2026-07-28T00:00:00Z",
+			draft_id: null,
+			tags: [],
+			deleted_at: null,
+		}),
 		fetchNoteMetadatas: vi.fn().mockResolvedValue([
 			{
 				id: "note-1",
@@ -96,6 +124,17 @@ vi.mock("@sitecue/shared", async (importOriginal) => {
 				tags: [],
 			},
 		]),
+		fetchNoteDomainSummaries: vi.fn().mockResolvedValue([]),
+		fetchNoteDomainPages: vi.fn().mockResolvedValue({
+			all_unresolved_count: 0,
+			domain_unresolved_count: 0,
+			pages: [],
+		}),
+		fetchNotesListSlim: vi.fn().mockResolvedValue({
+			total_count: 0,
+			has_more: false,
+			items: [],
+		}),
 	};
 });
 
@@ -482,5 +521,266 @@ describe("useCreateNote - Cache Invalidation & Instant Insertion", () => {
 				queryKey: DASHBOARD_QUERY_KEY,
 			});
 		});
+	});
+
+	test("レガシー配列キャッシュ ['notes'] が未存在の状態で新規作成しても ['notes'] を生成せず、詳細キャッシュと一致する InfiniteData のみ更新すること", async () => {
+		const queryClient = createTestQueryClient();
+		const wrapper = ({ children }: { children: React.ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		);
+		vi.mocked(createClient).mockReturnValue({
+			auth: {
+				getUser: vi.fn().mockResolvedValue({
+					data: { user: { id: "user-1" } },
+					error: null,
+				}),
+			},
+		} as unknown as ReturnType<typeof createClient>);
+
+		const inboxListKey = [
+			...NOTES_QUERY_KEY,
+			"list",
+			"inbox",
+			"",
+			"",
+			"all",
+			false,
+			"",
+		];
+		queryClient.setQueryData<InfiniteData<NotesListPageResult>>(inboxListKey, {
+			pageParams: [0],
+			pages: [{ total_count: 0, has_more: false, items: [] }],
+		});
+
+		const { result } = renderHook(() => useCreateNote(), { wrapper });
+		await result.current.mutateAsync({
+			content: "New Note Content For Test",
+			scope: "inbox",
+			note_type: "info",
+			currentUrl: "inbox",
+		});
+
+		expect(queryClient.getQueryData(NOTES_QUERY_KEY)).toBeUndefined();
+		const detail = queryClient.getQueryData<Note>([
+			...NOTES_QUERY_KEY,
+			"detail",
+			"note-new",
+		]);
+		expect(detail?.content).toBe("New Note Content For Test");
+		const updatedInbox =
+			queryClient.getQueryData<InfiniteData<NotesListPageResult>>(inboxListKey);
+		expect(updatedInbox?.pages[0]?.total_count).toBe(1);
+		expect(updatedInbox?.pages[0]?.items[0]?.id).toBe("note-new");
+	});
+});
+
+describe("useFetchNote - Detail Hydration & Cache Coexistence", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	test("enabled: false の場合はクエリを発火せず、enabled: true で詳細取得し一覧キャッシュへ本文を透過マージすること", async () => {
+		const queryClient = createTestQueryClient();
+		const wrapper = ({ children }: { children: React.ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		);
+		queryClient.setQueryData(NOTES_QUERY_KEY, [
+			{
+				id: "note-1",
+				user_id: "user-1",
+				url_pattern: "",
+				scope: "inbox",
+				note_type: "info",
+				content: undefined,
+				is_pinned: false,
+				is_resolved: false,
+				is_favorite: false,
+				is_expanded: false,
+				sort_order: 0,
+				created_at: "2026-07-28T00:00:00Z",
+				updated_at: "2026-07-28T00:00:00Z",
+				draft_id: null,
+				tags: [],
+				deleted_at: null,
+			},
+		]);
+
+		const { rerender, result } = renderHook(
+			({ enabled }) => useFetchNote("note-1", { enabled }),
+			{
+				wrapper,
+				initialProps: { enabled: false },
+			},
+		);
+
+		expect(result.current.fetchStatus).toBe("idle");
+
+		rerender({ enabled: true });
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(result.current.data?.content).toBe("Fetched Detail Content");
+		const listCache = queryClient.getQueryData<Note[]>(NOTES_QUERY_KEY);
+		expect(listCache?.[0]?.content).toBe("Fetched Detail Content");
+	});
+
+	test("配列・検索結果・詳細オブジェクトが混在する状態で useUpdateNote / useDeleteNote が安全にキャッシュ同期すること", async () => {
+		const queryClient = createTestQueryClient();
+		const wrapper = ({ children }: { children: React.ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		);
+		const baseNote = {
+			id: "note-1",
+			user_id: "user-1",
+			url_pattern: "",
+			scope: "inbox",
+			note_type: "info",
+			content: "Original",
+			is_pinned: false,
+			is_resolved: false,
+			is_favorite: false,
+			is_expanded: false,
+			sort_order: 0,
+			created_at: "2026-07-28T00:00:00Z",
+			updated_at: "2026-07-28T00:00:00Z",
+			draft_id: null,
+			tags: [],
+			deleted_at: null,
+		} as Note;
+
+		queryClient.setQueryData(NOTES_QUERY_KEY, [baseNote]);
+		queryClient.setQueryData(
+			[...NOTES_QUERY_KEY, "search", "orig", undefined],
+			{ notes: [baseNote], drafts: [] },
+		);
+		queryClient.setQueryData(
+			[...NOTES_QUERY_KEY, "detail", "note-1"],
+			baseNote,
+		);
+
+		const { result: updateHook } = renderHook(() => useUpdateNote(), {
+			wrapper,
+		});
+		await updateHook.current.mutateAsync({
+			id: "note-1",
+			updates: { content: "Updated Content For Home Test" },
+		});
+
+		const updatedDetail = queryClient.getQueryData<Note>([
+			...NOTES_QUERY_KEY,
+			"detail",
+			"note-1",
+		]);
+		expect(updatedDetail?.content).toBe("Updated Content For Home Test");
+
+		const { result: deleteHook } = renderHook(() => useDeleteNote(), {
+			wrapper,
+		});
+		await deleteHook.current.mutateAsync("note-1");
+
+		expect(
+			queryClient.getQueryData([...NOTES_QUERY_KEY, "detail", "note-1"]),
+		).toBeUndefined();
+		expect(queryClient.getQueryData<Note[]>(NOTES_QUERY_KEY)).toEqual([]);
+	});
+
+	test("InfiniteData・検索結果・詳細キャッシュ・ドメインサマリーが混在する状態で useUpdateNote / useDeleteNote が安全に同期すること", async () => {
+		const queryClient = createTestQueryClient();
+		const wrapper = ({ children }: { children: React.ReactNode }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		);
+		const longContent = "A".repeat(250);
+		const baseNote: Note = {
+			id: "note-1",
+			user_id: "user-1",
+			url_pattern: "inbox",
+			scope: "inbox",
+			note_type: "info",
+			content: "Original short",
+			is_pinned: false,
+			is_resolved: false,
+			is_favorite: false,
+			is_expanded: false,
+			sort_order: 0,
+			created_at: "2026-07-28T00:00:00Z",
+			updated_at: "2026-07-28T00:00:00Z",
+			draft_id: null,
+			tags: [],
+			deleted_at: null,
+		};
+
+		vi.mocked(updateNoteEntity).mockResolvedValueOnce({
+			...baseNote,
+			content: longContent,
+		});
+
+		const listQueryKey = [
+			...NOTES_QUERY_KEY,
+			"list",
+			"inbox",
+			"",
+			"",
+			"all",
+			false,
+			"",
+		];
+		const domainsQueryKey = [...NOTES_QUERY_KEY, "domains"];
+
+		queryClient.setQueryData<InfiniteData<NotesListPageResult>>(listQueryKey, {
+			pageParams: [0],
+			pages: [
+				{
+					total_count: 1,
+					has_more: false,
+					items: [{ ...baseNote, is_truncated: false }],
+				},
+			],
+		});
+		queryClient.setQueryData(
+			[...NOTES_QUERY_KEY, "search", "orig", undefined],
+			{ notes: [baseNote], drafts: [] },
+		);
+		queryClient.setQueryData(
+			[...NOTES_QUERY_KEY, "detail", "note-1"],
+			baseNote,
+		);
+		queryClient.setQueryData<NoteDomainSummary[]>(domainsQueryKey, [
+			{ domain: "example.com", unresolved_count: 2, total_count: 2 },
+		]);
+
+		const { result: updateHook } = renderHook(() => useUpdateNote(), {
+			wrapper,
+		});
+		await updateHook.current.mutateAsync({
+			id: "note-1",
+			updates: { content: longContent },
+		});
+
+		const updatedList =
+			queryClient.getQueryData<InfiniteData<NotesListPageResult>>(listQueryKey);
+		expect(updatedList?.pages[0]?.items[0]?.content).toBe("A".repeat(200));
+		expect(updatedList?.pages[0]?.items[0]?.is_truncated).toBe(true);
+
+		const updatedDetail = queryClient.getQueryData<Note>([
+			...NOTES_QUERY_KEY,
+			"detail",
+			"note-1",
+		]);
+		expect(updatedDetail?.content).toBe(longContent);
+
+		const domainsCache =
+			queryClient.getQueryData<NoteDomainSummary[]>(domainsQueryKey);
+		expect(domainsCache).toEqual([
+			{ domain: "example.com", unresolved_count: 2, total_count: 2 },
+		]);
+
+		const { result: deleteHook } = renderHook(() => useDeleteNote(), {
+			wrapper,
+		});
+		await deleteHook.current.mutateAsync("note-1");
+
+		const deletedList =
+			queryClient.getQueryData<InfiniteData<NotesListPageResult>>(listQueryKey);
+		expect(deletedList?.pages[0]?.items).toEqual([]);
+		expect(deletedList?.pages[0]?.total_count).toBe(0);
 	});
 });

@@ -15,12 +15,17 @@ import {
 import { type Diary, getSafeUrl } from "@sitecue/shared";
 import { ChevronRight, FileText, Globe, Inbox, Layers } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CustomLink as Link } from "@/components/ui/custom-link";
 import { formatDiaryDayLabel } from "@/lib/dateFormat";
 import { DomainFavicon } from "../../_components/DomainFavicon";
-import type { Draft, GroupedNotes, Note } from "../types";
+import type {
+	Draft,
+	Note,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
+} from "../types";
 import type { DomainSortOrder } from "./MiddlePaneHeader";
 import { NoteItem, SortableNoteItem } from "./NoteItem";
 import { MiddlePaneListSkeleton } from "./NotesSkeletons";
@@ -43,7 +48,8 @@ const MONTH_MAP: Record<string, string> = {
 interface MiddlePaneContentProps {
 	items: (Note | Draft | Diary)[];
 	searchedDisplayItems: (Note | Draft)[];
-	groupedNotes: GroupedNotes;
+	domainSummaries?: NoteDomainSummary[];
+	domainPages?: NoteDomainPagesResult | null;
 	currentView: string | null;
 	currentDomain: string | null;
 	currentExact: string | null;
@@ -64,6 +70,7 @@ interface MiddlePaneContentProps {
 	scrollRef: RefObject<HTMLDivElement | null>;
 	isLoading?: boolean;
 	visibleCount: number;
+	hasMore: boolean;
 	onLoadMore: () => void;
 	bulkExitingIds?: Set<string>;
 	domainSortOrder?: DomainSortOrder;
@@ -72,7 +79,8 @@ interface MiddlePaneContentProps {
 export function MiddlePaneContent({
 	items,
 	searchedDisplayItems,
-	groupedNotes,
+	domainSummaries = [],
+	domainPages = null,
 	currentView,
 	currentDomain,
 	currentExact,
@@ -93,12 +101,23 @@ export function MiddlePaneContent({
 	scrollRef,
 	isLoading = false,
 	visibleCount,
+	hasMore,
 	onLoadMore,
 	bulkExitingIds,
 	domainSortOrder = "count",
 }: MiddlePaneContentProps) {
 	const { t, i18n } = useTranslation();
 	const searchParams = useSearchParams();
+	const selectedDate = searchParams.get("date");
+	const searchParamsString = searchParams.toString();
+	const baseQueryString = useMemo(() => {
+		const params = new URLSearchParams(searchParamsString);
+		params.delete("noteId");
+		params.delete("draftId");
+		params.delete("date");
+		return params.toString();
+	}, [searchParamsString]);
+
 	const diaries = items.filter(
 		(item): item is Diary => "date" in item && !("note_type" in item),
 	);
@@ -146,14 +165,6 @@ export function MiddlePaneContent({
 
 	const isSelected =
 		!!currentView || !!currentDomain || !!currentExact || isSearchActive;
-
-	const unresolvedDomainCount = (data: {
-		domainNotes: Note[];
-		pages: Record<string, Note[]>;
-	}) => {
-		const allNotes = [...data.domainNotes, ...Object.values(data.pages).flat()];
-		return allNotes.filter((n) => !n.is_resolved).length;
-	};
 
 	const visibleItems = searchedDisplayItems.slice(0, visibleCount);
 
@@ -285,11 +296,9 @@ export function MiddlePaneContent({
 								key={diary.date}
 								item={diary}
 								currentExact={currentExact}
-								selectedNoteId={selectedNoteId}
-								selectedDraftId={selectedDraftId}
-								searchParams={searchParams}
+								isActive={selectedDate === diary.date}
+								baseQueryString={baseQueryString}
 								selectable={false}
-								onTodoToggle={() => {}}
 							/>
 						))
 					) : (
@@ -303,38 +312,39 @@ export function MiddlePaneContent({
 					);
 				})()
 			) : currentView === "domains" && !currentDomain ? (
-				Object.entries(groupedNotes.domains)
-					.filter(([domain]) => domain !== "inbox")
-					.filter(([domain]) => !query || domain.toLowerCase().includes(query))
-					.sort(([domainA, dataA], [domainB, dataB]) => {
+				[...domainSummaries]
+					.filter((item) => item.domain !== "inbox")
+					.filter((item) => !query || item.domain.toLowerCase().includes(query))
+					.sort((a, b) => {
 						if (domainSortOrder === "name") {
-							return domainA.localeCompare(domainB);
+							return a.domain.localeCompare(b.domain);
 						}
-						const countDiff =
-							unresolvedDomainCount(dataB) - unresolvedDomainCount(dataA);
-						return countDiff !== 0 ? countDiff : domainA.localeCompare(domainB);
+						const countDiff = b.unresolved_count - a.unresolved_count;
+						return countDiff !== 0
+							? countDiff
+							: a.domain.localeCompare(b.domain);
 					})
-					.map(([domain, data]) => (
+					.map((item) => (
 						<Link
-							key={domain}
-							href={`/notes?domain=${domain}`}
-							onClick={(e) => onDrilldown(e, `/notes?domain=${domain}`)}
+							key={item.domain}
+							href={`/notes?domain=${item.domain}`}
+							onClick={(e) => onDrilldown(e, `/notes?domain=${item.domain}`)}
 							className="flex items-center justify-between p-4 hover-safe:bg-base-surface transition-colors group"
 						>
 							<div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
 								<div className="p-2 bg-base-surface rounded-lg group-hover-safe:bg-base-bg border border-base-border transition-colors shrink-0">
-									<DomainFavicon domain={domain} sizeClassName="w-5 h-5" />
+									<DomainFavicon domain={item.domain} sizeClassName="w-5 h-5" />
 								</div>
 								<div className="flex flex-col min-w-0 flex-1">
 									<span
 										className="text-sm font-medium text-action truncate block"
-										title={domain}
+										title={item.domain}
 									>
-										{domain}
+										{item.domain}
 									</span>
 									<span className="text-xs text-gray-400 shrink-0">
 										{t("dashboard.notesCount", {
-											count: unresolvedDomainCount(data),
+											count: item.unresolved_count,
 										})}
 									</span>
 								</div>
@@ -369,12 +379,7 @@ export function MiddlePaneContent({
 										</span>
 										<span className="text-xs text-gray-400">
 											{t("dashboard.notesCount", {
-												count: unresolvedDomainCount(
-													groupedNotes.domains[currentDomain] || {
-														domainNotes: [],
-														pages: {},
-													},
-												),
+												count: domainPages?.all_unresolved_count ?? 0,
 											})}
 										</span>
 									</div>
@@ -404,9 +409,7 @@ export function MiddlePaneContent({
 										</span>
 										<span className="text-xs text-gray-400">
 											{t("dashboard.notesCount", {
-												count: (
-													groupedNotes.domains[currentDomain]?.domainNotes || []
-												).filter((n) => !n.is_resolved).length,
+												count: domainPages?.domain_unresolved_count ?? 0,
 											})}
 										</span>
 									</div>
@@ -418,17 +421,18 @@ export function MiddlePaneContent({
 							</Link>
 						</>
 					)}
-					{Object.entries(groupedNotes.domains[currentDomain]?.pages || {})
-						.filter(([url]) => {
+					{(domainPages?.pages ?? [])
+						.filter((page) => {
 							if (!query) return true;
-							const safeUrl = getSafeUrl(url);
+							const safeUrl = getSafeUrl(page.url_pattern);
 							const searchablePath = safeUrl
 								? safeUrl.pathname + safeUrl.search
-								: url;
+								: page.url_pattern;
 
 							return searchablePath.toLowerCase().includes(query);
 						})
-						.map(([url, notes]) => {
+						.map((page) => {
+							const url = page.url_pattern;
 							const safeUrl = getSafeUrl(url);
 							const path = safeUrl ? safeUrl.pathname + safeUrl.search : url;
 							return (
@@ -459,7 +463,7 @@ export function MiddlePaneContent({
 											</span>
 											<span className="text-xs text-gray-400">
 												{t("dashboard.notesCount", {
-													count: notes.filter((n) => !n.is_resolved).length,
+													count: page.unresolved_count,
 												})}
 											</span>
 										</div>
@@ -495,13 +499,12 @@ export function MiddlePaneContent({
 										key={item.id}
 										item={item}
 										currentExact={currentExact}
-										selectedNoteId={selectedNoteId}
-										selectedDraftId={selectedDraftId}
-										searchParams={searchParams}
+										isActive={selectedDraftId === item.id}
+										baseQueryString={baseQueryString}
 										selectable={false}
 										onTodoToggle={onTodoToggle}
 										onPinToggle={onPinToggle}
-										isBulkExiting={bulkExitingIds?.has(item.id)}
+										isBulkExiting={Boolean(bulkExitingIds?.has(item.id))}
 									/>
 								))
 							) : (
@@ -515,28 +518,33 @@ export function MiddlePaneContent({
 										items={visibleItems.map((item) => item.id)}
 										strategy={verticalListSortingStrategy}
 									>
-										{visibleItems.map((item) => (
-											<SortableNoteItem
-												key={item.id}
-												item={item}
-												currentView={currentView}
-												isSearchActive={isSearchActive}
-												currentExact={currentExact}
-												selectedNoteId={selectedNoteId}
-												selectedDraftId={selectedDraftId}
-												searchParams={searchParams}
-												selectable={currentView !== "drafts" && isSelectMode}
-												isSelected={selectedIds.has(item.id)}
-												onSelectChange={onSelectChange}
-												onTodoToggle={onTodoToggle}
-												onPinToggle={onPinToggle}
-												isBulkExiting={bulkExitingIds?.has(item.id)}
-											/>
-										))}
+										{visibleItems.map((item) => {
+											const isItemActive =
+												"note_type" in item
+													? selectedNoteId === item.id
+													: selectedDraftId === item.id;
+											return (
+												<SortableNoteItem
+													key={item.id}
+													item={item}
+													currentView={currentView}
+													isSearchActive={isSearchActive}
+													currentExact={currentExact}
+													isActive={isItemActive}
+													baseQueryString={baseQueryString}
+													selectable={currentView !== "drafts" && isSelectMode}
+													isSelected={selectedIds.has(item.id)}
+													onSelectChange={onSelectChange}
+													onTodoToggle={onTodoToggle}
+													onPinToggle={onPinToggle}
+													isBulkExiting={Boolean(bulkExitingIds?.has(item.id))}
+												/>
+											);
+										})}
 									</SortableContext>
 								</DndContext>
 							)}
-							{visibleItems.length < searchedDisplayItems.length && (
+							{hasMore && (
 								<div
 									ref={sentinelCallbackRef}
 									data-testid="scroll-sentinel"

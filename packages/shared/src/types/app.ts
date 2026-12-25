@@ -59,3 +59,36 @@ export interface Diary {
 	created_at: string;
 	updated_at: string;
 }
+
+export interface NoteDomainSummary {
+	domain: string;
+	unresolved_count: number;
+	total_count: number;
+}
+
+export interface NoteDomainPageItem {
+	url_pattern: string;
+	unresolved_count: number;
+}
+
+export interface NoteDomainPagesResult {
+	all_unresolved_count: number;
+	domain_unresolved_count: number;
+	pages: NoteDomainPageItem[];
+}
+
+export interface SlimNote extends Note {
+	is_truncated?: boolean;
+}
+
+export type NotesListScopeType =
+	| "inbox"
+	| "domain_all"
+	| "domain_only"
+	| "exact";
+
+export interface NotesListPageResult {
+	total_count: number;
+	has_more: boolean;
+	items: SlimNote[];
+}

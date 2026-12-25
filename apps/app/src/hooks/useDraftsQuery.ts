@@ -35,12 +35,16 @@ function toSlimDraft(draft: Draft): Draft {
 	};
 }
 
-export function useFetchDrafts(initialData?: Draft[]) {
+export function useFetchDrafts(
+	initialData?: Draft[],
+	options?: { enabled?: boolean },
+) {
 	const queryClient = useQueryClient();
 
 	return useQuery({
 		queryKey: DRAFTS_QUERY_KEY,
 		initialData,
+		enabled: options?.enabled ?? true,
 		queryFn: async () => {
 			const supabase = createClient();
 			const user = await getCachedAuthUser(queryClient, supabase);

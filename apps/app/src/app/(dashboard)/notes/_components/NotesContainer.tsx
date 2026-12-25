@@ -1,15 +1,42 @@
 "use client";
 
-import type { Diary } from "@sitecue/shared";
-import { getSafeUrl } from "@sitecue/shared";
+import {
+	type Diary,
+	fetchNoteContents,
+	fetchNotesListSlim,
+} from "@sitecue/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useDeferredValue, useEffect, useMemo } from "react";
+import {
+	Suspense,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
+import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { useFetchDiaries } from "@/hooks/useDiariesQuery";
 import { useFetchDraft, useFetchDrafts } from "@/hooks/useDraftsQuery";
-import { useFetchNoteContents, useFetchNotes } from "@/hooks/useNotesQuery";
-import { groupNotes } from "@/store/useNotesStore";
-import type { Draft, Note, SearchParams } from "../types";
+import {
+	BULK_COPY_MAX_NOTES,
+	NOTES_QUERY_KEY,
+	useFetchNote,
+	useFetchNoteDomainPages,
+	useFetchNoteDomainSummaries,
+	useFetchNotesList,
+	useSearchNotes,
+} from "@/hooks/useNotesQuery";
+import { createClient } from "@/utils/supabase/client";
+import type {
+	Draft,
+	Note,
+	NotesListScopeType,
+	SearchParams,
+	SlimNote,
+} from "../types";
+import type { FilterType } from "./MiddlePaneHeader";
 import { MiddlePaneList } from "./MiddlePaneList";
 import {
 	MiddlePaneListSkeleton,
@@ -23,11 +50,7 @@ export { NotesContainerSkeleton };
 
 export function NotesContainer() {
 	const searchParams = useSearchParams();
-
-	const { data: notes = [], isLoading: isNotesLoading } = useFetchNotes();
-	const { data: drafts = [], isLoading: isDraftsLoading } = useFetchDrafts();
-	const { data: diaries = [], isLoading: isDiariesLoading } = useFetchDiaries();
-	const { mutate: fetchContentForIds } = useFetchNoteContents();
+	const queryClient = useQueryClient();
 
 	const params: SearchParams = useMemo(() => {
 		return {
@@ -47,12 +70,11 @@ export function NotesContainer() {
 
 	const { domain, exact } = params;
 	const isNewNote = params.new === "note";
+	const isSearchActive = Boolean(params.q || params.tags);
 
 	const effectiveView = useMemo(() => {
 		const rawView = params.view as string | undefined;
-		if (params.domain === "inbox") {
-			return "inbox";
-		}
+		if (params.domain === "inbox") return "inbox";
 		if (
 			rawView &&
 			["domains", "inbox", "drafts", "diaries"].includes(rawView)
@@ -62,188 +84,284 @@ export function NotesContainer() {
 		return "domains";
 	}, [params.view, params.domain]);
 
-	// ★ 入力値を useDeferredValue で遅延させ、重いフィルタ計算を低優先度タスクへ回す
-	const deferredView = useDeferredValue(effectiveView);
-	const deferredDomain = useDeferredValue(domain);
-	const deferredExact = useDeferredValue(exact);
-	const deferredQuery = useDeferredValue(params.q?.toLowerCase() || "");
+	const [filterType, setFilterType] = useState<FilterType>("all");
+	const [showResolved, setShowResolved] = useState(false);
+	const [submittedSearch, setSubmittedSearch] = useState("");
 
-	// 1. 右ペイン用アイテムの最優先（0ms）ダイレクト抽出
-	// 中ペインの全件計算やフィルタリングの完了を待たず、キャッシュ（notes/drafts）から即時取得する
-	const selectedNote = useMemo(() => {
+	const resolvedContext = useMemo(() => {
+		if (effectiveView === "inbox" || domain === "inbox") return "inbox";
+		if (effectiveView === "drafts") return "drafts";
+		if (effectiveView === "diaries") return "diaries";
+		if (domain) return `${domain}:${exact || "root"}`;
+		return "domains-root";
+	}, [effectiveView, domain, exact]);
+
+	const prevContextRef = useRef(resolvedContext);
+	useEffect(() => {
+		if (prevContextRef.current !== resolvedContext) {
+			setFilterType("all");
+			setSubmittedSearch("");
+			prevContextRef.current = resolvedContext;
+		}
+	}, [resolvedContext]);
+
+	const isDomainListView =
+		!isSearchActive && effectiveView === "domains" && !domain;
+	const isDomainPagesView =
+		!isSearchActive && Boolean(domain && domain !== "inbox" && !exact);
+	const isNotesListView =
+		!isSearchActive &&
+		(effectiveView === "inbox" ||
+			domain === "inbox" ||
+			Boolean(domain && domain !== "inbox" && exact));
+
+	const listScopeType: NotesListScopeType = useMemo(() => {
+		if (effectiveView === "inbox" || domain === "inbox") return "inbox";
+		if (exact === "all") return "domain_all";
+		if (exact === "domain") return "domain_only";
+		return "exact";
+	}, [effectiveView, domain, exact]);
+
+	const { data: domainSummaries, isLoading: isDomainSummariesLoading } =
+		useFetchNoteDomainSummaries({ enabled: isDomainListView });
+
+	const { data: domainPages, isLoading: isDomainPagesLoading } =
+		useFetchNoteDomainPages(domain, { enabled: isDomainPagesView });
+
+	const listQueryParams = useMemo(
+		() => ({
+			scopeType: listScopeType,
+			domain: domain ?? null,
+			exact: exact ?? null,
+			noteType: filterType,
+			includeResolved: showResolved,
+			search: submittedSearch,
+		}),
+		[listScopeType, domain, exact, filterType, showResolved, submittedSearch],
+	);
+
+	const {
+		data: notesListPages,
+		isLoading: isNotesListLoading,
+		hasNextPage,
+		isFetchingNextPage,
+		fetchNextPage,
+	} = useFetchNotesList(listQueryParams, { enabled: isNotesListView });
+
+	const { data: drafts = [], isLoading: isDraftsLoading } = useFetchDrafts(
+		undefined,
+		{ enabled: !isSearchActive && effectiveView === "drafts" },
+	);
+
+	const { data: diaries = [], isLoading: isDiariesLoading } = useFetchDiaries({
+		enabled: !isSearchActive && effectiveView === "diaries",
+	});
+
+	const { data: searchResults, isLoading: isUrlSearchLoading } = useSearchNotes(
+		params.q,
+		params.tags,
+		{ enabled: isSearchActive },
+	);
+
+	const listNotes: SlimNote[] = useMemo(() => {
+		if (isSearchActive) {
+			return searchResults?.notes ?? [];
+		}
+		return notesListPages?.pages.flatMap((page) => page.items) ?? [];
+	}, [isSearchActive, searchResults?.notes, notesListPages?.pages]);
+
+	const notesTotalCount = useMemo(() => {
+		if (isSearchActive) {
+			return (searchResults?.notes ?? []).filter((n) => {
+				if (n.is_resolved && !showResolved) return false;
+				if (filterType !== "all" && n.note_type !== filterType) return false;
+				return true;
+			}).length;
+		}
+		return notesListPages?.pages[0]?.total_count ?? listNotes.length;
+	}, [
+		isSearchActive,
+		searchResults?.notes,
+		showResolved,
+		filterType,
+		notesListPages?.pages,
+		listNotes.length,
+	]);
+
+	// 右ペイン用ノート解決（短文は0ms表示、長文/一覧未存在は0ms並列取得＋スニペット遮断）
+	const cachedListNote = useMemo(() => {
 		if (!params.noteId) return undefined;
-		return notes.find((n) => n.id === params.noteId);
-	}, [notes, params.noteId]);
+		return listNotes.find((n) => n.id === params.noteId);
+	}, [listNotes, params.noteId]);
+
+	const isShortListNote = Boolean(
+		cachedListNote &&
+			cachedListNote.content !== undefined &&
+			!cachedListNote.is_truncated,
+	);
+
+	const shouldFetchSelectedNote = Boolean(params.noteId) && !isShortListNote;
+
+	const { data: fetchedSelectedNote, isLoading: isSelectedNoteLoading } =
+		useFetchNote(params.noteId, { enabled: shouldFetchSelectedNote });
+
+	const selectedNote: Note | undefined = useMemo(() => {
+		if (!params.noteId) return undefined;
+		if (isShortListNote && cachedListNote) return cachedListNote;
+		if (fetchedSelectedNote) return fetchedSelectedNote;
+		if (cachedListNote) {
+			// 長文スニペットをそのまま表示・編集させないよう content を undefined 化してスケルトン保護
+			return {
+				...cachedListNote,
+				content: undefined as unknown as string,
+			};
+		}
+		return undefined;
+	}, [params.noteId, isShortListNote, cachedListNote, fetchedSelectedNote]);
 
 	const { data: selectedDraft, isLoading: isSelectedDraftLoading } =
 		useFetchDraft(params.draftId);
 
-	// クエリデータの準備完了状態（対象ビューに必要なデータが準備できているか判定）
-	// 💡 キャッシュデータが存在する場合は isLoading によるブロッキングをスキップし、手元データを0ms最優先描画する
 	const isTabReady = useMemo(() => {
-		if (deferredView === "drafts") {
+		if (isSearchActive) {
+			return searchResults !== undefined || !isUrlSearchLoading;
+		}
+		if (effectiveView === "drafts") {
 			return drafts.length > 0 || !isDraftsLoading;
 		}
-		if (deferredView === "diaries") {
+		if (effectiveView === "diaries") {
 			return diaries.length > 0 || !isDiariesLoading;
 		}
-		return (
-			notes.length > 0 ||
-			drafts.length > 0 ||
-			(!isNotesLoading && !isDraftsLoading)
-		);
+		if (isDomainListView) {
+			return domainSummaries !== undefined || !isDomainSummariesLoading;
+		}
+		if (isDomainPagesView) {
+			return domainPages !== undefined || !isDomainPagesLoading;
+		}
+		return notesListPages !== undefined || !isNotesListLoading;
 	}, [
-		deferredView,
-		drafts,
+		isSearchActive,
+		searchResults,
+		isUrlSearchLoading,
+		effectiveView,
+		drafts.length,
 		isDraftsLoading,
-		diaries,
+		diaries.length,
 		isDiariesLoading,
-		notes,
-		isNotesLoading,
+		isDomainListView,
+		domainSummaries,
+		isDomainSummariesLoading,
+		isDomainPagesView,
+		domainPages,
+		isDomainPagesLoading,
+		notesListPages,
+		isNotesListLoading,
 	]);
 
-	const groupedNotes = useMemo(() => {
-		if (isNotesLoading || isDraftsLoading) return null;
-		return groupNotes(notes, drafts);
-	}, [notes, drafts, isNotesLoading, isDraftsLoading]);
-
-	const isSearchActive = !!params.q || !!params.tags;
-
-	// ★ 遅延させたパラメータ（deferredView等）を元にフィルタリング計算を行う
-	const filteredItems = useMemo(() => {
+	const filteredItems: (SlimNote | Draft | Diary)[] = useMemo(() => {
 		if (!isTabReady) return [];
+		if (isSearchActive) {
+			return [
+				...(searchResults?.notes ?? []),
+				...(searchResults?.drafts ?? []),
+			];
+		}
+		if (effectiveView === "drafts") return drafts;
+		if (effectiveView === "diaries") return diaries;
+		if (isNotesListView) return listNotes;
+		return [];
+	}, [
+		isTabReady,
+		isSearchActive,
+		searchResults,
+		effectiveView,
+		drafts,
+		diaries,
+		isNotesListView,
+		listNotes,
+	]);
 
-		let items: (Note | Draft | Diary)[] = [];
-		if (deferredView === "drafts") {
-			items = drafts;
-		} else if (deferredView === "diaries") {
-			items = diaries;
-		} else if (!groupedNotes) {
-			items = [];
-		} else if (deferredExact === "all") {
-			const domainData = groupedNotes.domains[deferredDomain || ""];
-			if (domainData) {
-				items = [
-					...domainData.domainNotes,
-					...Object.values(domainData.pages).flat(),
-				];
-				// All Notes は日付降順固定（D&DやPin移動による順序崩れを防止）
-				items.sort((a, b) => {
-					const noteA = a as Note;
-					const noteB = b as Note;
-					return (
-						new Date(noteB.created_at).getTime() -
-						new Date(noteA.created_at).getTime()
-					);
+	const handleLoadMoreNotes = useCallback(() => {
+		if (isNotesListView && hasNextPage && !isFetchingNextPage) {
+			void fetchNextPage();
+		}
+	}, [isNotesListView, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+	const handleResolveBulkCopyNotes = useCallback(async (): Promise<Note[]> => {
+		const supabase = createClient();
+		let targetNotes: SlimNote[] = listNotes;
+
+		if (
+			isNotesListView &&
+			notesTotalCount > listNotes.length &&
+			notesTotalCount <= BULK_COPY_MAX_NOTES
+		) {
+			const user = await getCachedAuthUser(queryClient, supabase);
+			if (user) {
+				const fullPage = await fetchNotesListSlim(supabase, {
+					userId: user.id,
+					scopeType: listQueryParams.scopeType,
+					domain: listQueryParams.domain,
+					exact: listQueryParams.exact,
+					noteType: listQueryParams.noteType,
+					includeResolved: listQueryParams.includeResolved,
+					search: listQueryParams.search,
+					limit: BULK_COPY_MAX_NOTES,
+					offset: 0,
 				});
-			} else {
-				items = [];
-			}
-		} else if (deferredExact === "domain") {
-			const domainData = groupedNotes.domains[deferredDomain || ""];
-			if (domainData) {
-				items = [...domainData.domainNotes];
-				items.sort((a, b) => {
-					const noteA = a as Note;
-					const noteB = b as Note;
-					if (noteA.is_pinned !== noteB.is_pinned)
-						return noteA.is_pinned ? -1 : 1;
-					if (noteA.sort_order !== noteB.sort_order) {
-						return (noteA.sort_order ?? 0) - (noteB.sort_order ?? 0);
-					}
-					return (
-						new Date(noteB.created_at).getTime() -
-						new Date(noteA.created_at).getTime()
-					);
-				});
-			} else {
-				items = [];
-			}
-		} else if (deferredExact) {
-			items =
-				groupedNotes.domains[deferredDomain || ""]?.pages[deferredExact] || [];
-		} else if (deferredView === "inbox" || deferredDomain === "inbox") {
-			items = groupedNotes.inbox;
-		} else if (deferredDomain) {
-			const domainData = groupedNotes.domains[deferredDomain];
-			if (domainData) {
-				items = [
-					...domainData.domainNotes,
-					...Object.values(domainData.pages).flat(),
-				];
-				items.sort((a, b) => {
-					const noteA = a as Note;
-					const noteB = b as Note;
-					if (noteA.is_pinned !== noteB.is_pinned)
-						return noteA.is_pinned ? -1 : 1;
-					if (noteA.sort_order !== noteB.sort_order) {
-						return (noteA.sort_order ?? 0) - (noteB.sort_order ?? 0);
-					}
-					return (
-						new Date(noteB.created_at).getTime() -
-						new Date(noteA.created_at).getTime()
-					);
-				});
+				targetNotes = fullPage.items;
 			}
 		} else if (isSearchActive) {
-			items = [...notes, ...drafts];
-		} else {
-			items = notes;
+			targetNotes = listNotes.filter((n) => {
+				if (n.is_resolved && !showResolved) return false;
+				if (filterType !== "all" && n.note_type !== filterType) return false;
+				return true;
+			});
 		}
 
-		if (!deferredQuery) return items;
-
-		return items.filter((item) => {
-			if ("date" in item) {
-				const diary = item as Diary;
-				return diary.content?.toLowerCase().includes(deferredQuery) ?? false;
+		const detailMap = new Map<string, string>();
+		const missingIds: string[] = [];
+		for (const note of targetNotes) {
+			if (!note.is_truncated && note.content !== undefined) continue;
+			const cachedDetail = queryClient.getQueryData<Note>([
+				...NOTES_QUERY_KEY,
+				"detail",
+				note.id,
+			]);
+			if (cachedDetail?.content !== undefined) {
+				detailMap.set(note.id, cachedDetail.content);
+			} else {
+				missingIds.push(note.id);
 			}
+		}
 
-			if ("url_pattern" in item) {
-				const note = item as Note;
-
-				if (deferredView === "domains" && !deferredDomain && !isSearchActive) {
-					const safeUrl = getSafeUrl(note.url_pattern);
-					const searchableHost = safeUrl ? safeUrl.hostname : note.url_pattern;
-					return searchableHost.toLowerCase().includes(deferredQuery);
-				}
-
-				if (deferredView === "domains" && deferredDomain && !deferredExact) {
-					const safeUrl = getSafeUrl(note.url_pattern);
-					const searchablePath = safeUrl
-						? safeUrl.pathname + safeUrl.search
-						: note.url_pattern;
-					return searchablePath.toLowerCase().includes(deferredQuery);
-				}
-
-				if (note.content === undefined) return true;
-				if (!note.content) return false;
-
-				return note.content.toLowerCase().includes(deferredQuery);
+		if (missingIds.length > 0) {
+			const fetchedContents = await fetchNoteContents(supabase, missingIds);
+			for (const entry of fetchedContents) {
+				detailMap.set(entry.id, entry.content);
 			}
+		}
 
-			const draft = item as Draft;
-			return draft.content?.toLowerCase().includes(deferredQuery) ?? false;
-		});
+		return targetNotes.map((note) => ({
+			...note,
+			content: detailMap.get(note.id) ?? note.content ?? "",
+		}));
 	}, [
-		groupedNotes,
-		deferredView,
-		deferredDomain,
-		deferredExact,
+		listNotes,
+		isNotesListView,
+		notesTotalCount,
+		queryClient,
+		listQueryParams,
 		isSearchActive,
-		deferredQuery,
-		notes,
-		drafts,
-		diaries,
-		isTabReady,
+		showResolved,
+		filterType,
 	]);
 
-	// 選択中ノートの最優先ハイドレーション（中ペインのフィルタ外や51件目以降でも無限スケルトンを100%防ぐ）
-	useEffect(() => {
-		if (selectedNote && selectedNote.content === undefined) {
-			fetchContentForIds([selectedNote.id]);
-		}
-	}, [selectedNote, fetchContentForIds]);
+	const isRightPaneLoading = params.draftId
+		? isSelectedDraftLoading && !selectedDraft
+		: params.noteId
+			? isSelectedNoteLoading && selectedNote?.content === undefined
+			: false;
 
 	return (
 		<ResponsiveNotesLayout
@@ -258,14 +376,23 @@ export function NotesContainer() {
 						fallback={
 							<MiddlePaneList
 								items={[]}
-								groupedNotes={
-									groupedNotes || { inbox: [], drafts: [], domains: {} }
-								}
+								domainSummaries={domainSummaries ?? []}
+								domainPages={domainPages ?? null}
 								currentView={effectiveView}
 								currentDomain={domain ?? null}
 								currentExact={exact ?? null}
 								selectedNoteId={params.noteId ?? null}
 								selectedDraftId={params.draftId ?? null}
+								filterType={filterType}
+								onFilterTypeChange={setFilterType}
+								showResolved={showResolved}
+								onShowResolvedChange={setShowResolved}
+								submittedSearch={submittedSearch}
+								onSearchSubmit={setSubmittedSearch}
+								totalCount={notesTotalCount}
+								hasMore={false}
+								onLoadMore={handleLoadMoreNotes}
+								onResolveBulkCopyNotes={handleResolveBulkCopyNotes}
 								isLoading={true}
 							/>
 						}
@@ -273,14 +400,23 @@ export function NotesContainer() {
 						{(items) => (
 							<MiddlePaneList
 								items={items}
-								groupedNotes={
-									groupedNotes || { inbox: [], drafts: [], domains: {} }
-								}
+								domainSummaries={domainSummaries ?? []}
+								domainPages={domainPages ?? null}
 								currentView={effectiveView}
 								currentDomain={domain ?? null}
 								currentExact={exact ?? null}
 								selectedNoteId={params.noteId ?? null}
 								selectedDraftId={params.draftId ?? null}
+								filterType={filterType}
+								onFilterTypeChange={setFilterType}
+								showResolved={showResolved}
+								onShowResolvedChange={setShowResolved}
+								submittedSearch={submittedSearch}
+								onSearchSubmit={setSubmittedSearch}
+								totalCount={notesTotalCount}
+								hasMore={Boolean(isNotesListView && hasNextPage)}
+								onLoadMore={handleLoadMoreNotes}
+								onResolveBulkCopyNotes={handleResolveBulkCopyNotes}
 								isLoading={false}
 							/>
 						)}
@@ -293,11 +429,7 @@ export function NotesContainer() {
 						note={selectedNote}
 						draft={selectedDraft}
 						isNewNote={isNewNote}
-						isLoading={
-							isNotesLoading ||
-							isDraftsLoading ||
-							(Boolean(params.draftId) && isSelectedDraftLoading)
-						}
+						isLoading={isRightPaneLoading}
 					/>
 				</Suspense>
 			}

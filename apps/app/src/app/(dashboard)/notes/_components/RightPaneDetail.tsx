@@ -791,10 +791,11 @@ export function RightPaneDetail({
 			: note?.is_favorite || false;
 
 	const handleEdit = () => {
+		if (!note || note.content === undefined) return;
 		if (scrollContainerRef.current) {
 			savedScrollTopRef.current = scrollContainerRef.current.scrollTop;
 		}
-		setEditContent(note?.content || "");
+		setEditContent(note.content || "");
 		setIsEditing(true);
 		requestAnimationFrame(() => {
 			if (scrollContainerRef.current) {
@@ -978,6 +979,7 @@ export function RightPaneDetail({
 									<Button
 										type="button"
 										onClick={handleEdit}
+										disabled={note.content === undefined}
 										variant="default"
 										className="cursor-pointer shadow-sm rounded-full gap-2 px-4 py-2 bg-action text-action-text font-bold hover:bg-action-hover"
 									>
@@ -990,6 +992,7 @@ export function RightPaneDetail({
 									<Button
 										type="button"
 										onClick={handleEdit}
+										disabled={note.content === undefined}
 										variant="default"
 										size="icon"
 										className="cursor-pointer shadow-sm rounded-full size-10 bg-action text-action-text p-0 flex items-center justify-center hover:bg-action-hover"
@@ -1358,20 +1361,8 @@ export function RightPaneDetail({
 							</div>
 						</div>
 					) : (
-						<SWRBoundary
-							key={note?.id ?? draft?.id ?? "none"}
-							data={
-								note
-									? deferredContent
-									: draft
-										? (deferredContent ?? "")
-										: undefined
-							}
-							isLoading={
-								isLoading || (note ? note.content === undefined : false)
-							}
-							isDataReady={(content) => content !== undefined}
-							fallback={
+						(() => {
+							const detailContentSkeleton = (
 								<div
 									className="space-y-8 animate-pulse py-4"
 									data-testid="detail-skeleton"
@@ -1396,77 +1387,95 @@ export function RightPaneDetail({
 										</div>
 									</div>
 								</div>
-							}
-						>
-							{(content) => (
-								<>
-									{note && note.scope !== "inbox" && (
-										<div className="mb-10">
-											<div className="text-sm text-gray-400 mb-2 uppercase tracking-tight font-medium">
-												{t("notes.sourceUrl")}
-											</div>
-											<div className="flex items-center gap-2 group">
-												{(() => {
-													const formattedUrl = note.url_pattern.startsWith(
-														"http",
-													)
-														? note.url_pattern
-														: note.url_pattern.includes("localhost") ||
-																note.url_pattern.includes("127.0.0.1")
-															? `http://${note.url_pattern}`
-															: `https://${note.url_pattern}`;
-													return (
-														<>
-															<a
-																href={formattedUrl}
-																target="_blank"
-																rel="noopener noreferrer"
-																className="text-gray-600 underline hover:text-action break-all text-sm flex-1 bg-base-surface p-3 rounded-lg border border-base-border transition-colors"
-															>
-																{note.url_pattern}
-															</a>
+							);
+							return (
+								<Suspense fallback={detailContentSkeleton}>
+									<SWRBoundary
+										key={note?.id ?? draft?.id ?? "none"}
+										data={
+											note
+												? deferredContent
+												: draft
+													? (deferredContent ?? "")
+													: undefined
+										}
+										isLoading={
+											isLoading || (note ? note.content === undefined : false)
+										}
+										isDataReady={(content) => content !== undefined}
+										fallback={detailContentSkeleton}
+									>
+										{(content) => (
+											<>
+												{note && note.scope !== "inbox" && (
+													<div className="mb-10">
+														<div className="text-sm text-gray-400 mb-2 uppercase tracking-tight font-medium">
+															{t("notes.sourceUrl")}
+														</div>
+														<div className="flex items-center gap-2 group">
+															{(() => {
+																const formattedUrl =
+																	note.url_pattern.startsWith("http")
+																		? note.url_pattern
+																		: note.url_pattern.includes("localhost") ||
+																				note.url_pattern.includes("127.0.0.1")
+																			? `http://${note.url_pattern}`
+																			: `https://${note.url_pattern}`;
+																return (
+																	<>
+																		<a
+																			href={formattedUrl}
+																			target="_blank"
+																			rel="noopener noreferrer"
+																			className="text-gray-600 underline hover:text-action break-all text-sm flex-1 bg-base-surface p-3 rounded-lg border border-base-border transition-colors"
+																		>
+																			{note.url_pattern}
+																		</a>
+																		<InlineCopyButton
+																			text={formattedUrl}
+																			className="text-neutral-400 hover:text-action"
+																		/>
+																	</>
+																);
+															})()}
+														</div>
+													</div>
+												)}
+
+												<div
+													className={cn(
+														"space-y-4",
+														currentResolved && "opacity-50 transition-opacity",
+													)}
+												>
+													<div className="flex items-center justify-between px-1">
+														<div className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">
+															{note
+																? t("notes.noteContent")
+																: t("notes.draftContent")}
+														</div>
+														{content && (
 															<InlineCopyButton
-																text={formattedUrl}
+																text={content}
 																className="text-neutral-400 hover:text-action"
 															/>
-														</>
-													);
-												})()}
-											</div>
-										</div>
-									)}
-
-									<div
-										className={cn(
-											"space-y-4",
-											currentResolved && "opacity-50 transition-opacity",
+														)}
+													</div>
+													<div className="min-h-50 rounded-2xl">
+														<MemoizedDetailMarkdown
+															content={content}
+															searchQuery={inNoteQuery}
+															activeMatchIndex={activeMatchIndex}
+															onMatchCountChange={setTotalMatches}
+														/>
+													</div>
+												</div>
+											</>
 										)}
-									>
-										<div className="flex items-center justify-between px-1">
-											<div className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">
-												{note
-													? t("notes.noteContent")
-													: t("notes.draftContent")}
-											</div>
-											{content && (
-												<InlineCopyButton
-													text={content}
-													className="text-neutral-400 hover:text-action"
-												/>
-											)}
-										</div>
-										<div className="min-h-50 rounded-2xl">
-											<MemoizedDetailMarkdown
-												content={content}
-												searchQuery={inNoteQuery}
-												activeMatchIndex={activeMatchIndex}
-												onMatchCountChange={setTotalMatches}
-											/>
-										</div>
-									</div>
-								</>
-							)}
-						</SWRBoundary>
+									</SWRBoundary>
+								</Suspense>
+							);
+						})()
 					)}
 					<div className="mt-8 pt-4 border-t border-base-border text-xs text-neutral-400">
 						<dl className="grid grid-cols-[100px_1fr] gap-y-2">

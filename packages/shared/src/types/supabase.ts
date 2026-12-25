@@ -281,6 +281,15 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"get_notes_domain_pages":
+{ Args: { "p_domain": string,"p_user_id": string }; Returns: Json
+                           },
+"get_notes_domain_summaries":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"get_notes_list_slim":
+{ Args: { "p_domain"?: string,"p_exact"?: string,"p_include_resolved"?: boolean,"p_limit"?: number,"p_note_type"?: string,"p_offset"?: number,"p_scope_type": string,"p_search"?: string,"p_user_id": string }; Returns: Json
+                           },
 "search_diaries":
 { Args: { "search_query": string }; Returns: {
               "content": string,"created_at": string,"date": string,"topics": (string)[],"updated_at": string,"user_id": string
