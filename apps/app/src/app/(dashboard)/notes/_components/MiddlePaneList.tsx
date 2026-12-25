@@ -7,12 +7,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import {
-	useDeleteNotes,
-	useFetchNoteContents,
-	useUpdateNote,
-} from "@/hooks/useNotesQuery";
-import type { Draft, GroupedNotes, Note } from "../types";
+import { useDeleteNotes, useUpdateNote } from "@/hooks/useNotesQuery";
+import type {
+	Draft,
+	Note,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
+	SlimNote,
+} from "../types";
 import { MiddlePaneContent } from "./MiddlePaneContent";
 import {
 	type DomainSortOrder,
@@ -24,25 +26,47 @@ import { NotesTabBar } from "./NotesTabBar";
 const DOMAIN_SORT_STORAGE_KEY = "sitecue_domain_sort_order";
 
 type Props = {
-	items: (Note | Draft | Diary)[];
-	groupedNotes: GroupedNotes;
+	items: (SlimNote | Draft | Diary)[];
+	domainSummaries?: NoteDomainSummary[];
+	domainPages?: NoteDomainPagesResult | null;
 	currentView: string | null;
 	currentDomain: string | null;
 	currentExact: string | null;
 	selectedNoteId: string | null;
 	selectedDraftId: string | null;
+	filterType?: FilterType;
+	onFilterTypeChange?: (val: FilterType) => void;
+	showResolved?: boolean;
+	onShowResolvedChange?: (val: boolean) => void;
+	submittedSearch?: string;
+	onSearchSubmit?: (query: string) => void;
+	totalCount?: number;
+	hasMore?: boolean;
+	onLoadMore?: () => void;
+	onResolveBulkCopyNotes?: () => Promise<Note[]>;
 	isLoading?: boolean;
 };
 
 export function MiddlePaneList(props: Props) {
 	const {
 		items,
-		groupedNotes,
+		domainSummaries = [],
+		domainPages = null,
 		currentView,
 		currentDomain,
 		currentExact,
 		selectedNoteId,
 		selectedDraftId,
+		filterType: controlledFilterType,
+		onFilterTypeChange,
+		showResolved: controlledShowResolved,
+		onShowResolvedChange,
+		submittedSearch: controlledSubmittedSearch,
+		onSearchSubmit,
+		totalCount,
+		hasMore: serverHasMore = false,
+		onLoadMore: onServerLoadMore,
+		onResolveBulkCopyNotes,
 		isLoading = false,
 	} = props;
 
@@ -53,26 +77,33 @@ export function MiddlePaneList(props: Props) {
 	const currentYear = searchParams.get("year");
 	const currentMonth = searchParams.get("month");
 	const currentQuery = searchParams.get("q") || "";
+	const isUrlSearchActive = Boolean(
+		searchParams.get("q") || searchParams.get("tags"),
+	);
 
 	const [inputValue, setInputValue] = useState(currentQuery);
 	const query = inputValue.toLowerCase().trim();
 
-	const [localItems, setLocalItems] = useState<(Note | Draft | Diary)[]>(items);
-	const [prevItems, setPrevItems] = useState<(Note | Draft | Diary)[]>(items);
+	const [localItems, setLocalItems] =
+		useState<(SlimNote | Draft | Diary)[]>(items);
+	const [prevItems, setPrevItems] =
+		useState<(SlimNote | Draft | Diary)[]>(items);
 
 	if (items !== prevItems) {
-		const validItems = items.filter(
-			(item) => item && ("id" in item || "date" in item),
-		);
-		const uniqueItems = validItems.filter(
-			(item, index, self) =>
-				index ===
-				self.findIndex((t) => {
-					if ("id" in t && "id" in item) return t.id === item.id;
-					if ("date" in t && "date" in item) return t.date === item.date;
-					return false;
-				}),
-		);
+		const seen = new Set<string>();
+		const uniqueItems: (SlimNote | Draft | Diary)[] = [];
+		for (const item of items) {
+			if (!item) continue;
+			const key =
+				"id" in item
+					? `id:${item.id}`
+					: "date" in item
+						? `date:${item.date}`
+						: null;
+			if (!key || seen.has(key)) continue;
+			seen.add(key);
+			uniqueItems.push(item);
+		}
 		setPrevItems(items);
 		setLocalItems(uniqueItems);
 	}
@@ -81,11 +112,41 @@ export function MiddlePaneList(props: Props) {
 	const [isDeletingBulk, setIsDeletingBulk] = useState(false);
 	const [bulkExitingIds, setBulkExitingIds] = useState<Set<string>>(new Set());
 	const [isSelectMode, setIsSelectMode] = useState(false);
-	const [showResolved, setShowResolved] = useState(false);
-	const [filterType, setFilterType] = useState<FilterType>("all");
+	const [internalShowResolved, setInternalShowResolved] = useState(false);
+	const [internalFilterType, setInternalFilterType] =
+		useState<FilterType>("all");
+	const [internalSubmittedSearch, setInternalSubmittedSearch] = useState("");
 	const [isSorting, setIsSorting] = useState(false);
 	const [domainSortOrder, setDomainSortOrder] =
 		useState<DomainSortOrder>("count");
+
+	const showResolved = controlledShowResolved ?? internalShowResolved;
+	const filterType = controlledFilterType ?? internalFilterType;
+	const submittedSearch = controlledSubmittedSearch ?? internalSubmittedSearch;
+
+	const handleShowResolvedChange = useCallback(
+		(val: boolean) => {
+			if (onShowResolvedChange) onShowResolvedChange(val);
+			else setInternalShowResolved(val);
+		},
+		[onShowResolvedChange],
+	);
+
+	const handleFilterTypeChange = useCallback(
+		(val: FilterType) => {
+			if (onFilterTypeChange) onFilterTypeChange(val);
+			else setInternalFilterType(val);
+		},
+		[onFilterTypeChange],
+	);
+
+	const handleSearchSubmit = useCallback(
+		(val: string) => {
+			if (onSearchSubmit) onSearchSubmit(val);
+			else setInternalSubmittedSearch(val);
+		},
+		[onSearchSubmit],
+	);
 
 	useEffect(() => {
 		if (
@@ -117,12 +178,25 @@ export function MiddlePaneList(props: Props) {
 
 	const { mutateAsync: updateNote } = useUpdateNote();
 	const { mutateAsync: deleteNotesAsync } = useDeleteNotes();
-	const { mutateAsync: fetchNoteContentsAsync } = useFetchNoteContents();
-	const inFlightIdsRef = useRef<Set<string>>(new Set());
 
-	const handleLoadMore = useCallback(() => {
+	const isServerNoteList =
+		currentView !== "drafts" &&
+		currentView !== "diaries" &&
+		!(currentView === "domains" && !currentDomain) &&
+		!(currentDomain && currentDomain !== "inbox" && !currentExact) &&
+		!isUrlSearchActive;
+
+	const handleLoadMoreLocal = useCallback(() => {
 		setVisibleCount((prev) => prev + defaultBatchSize);
 	}, [defaultBatchSize]);
+
+	const handleLoadMore = useCallback(() => {
+		if (isServerNoteList) {
+			onServerLoadMore?.();
+		} else {
+			handleLoadMoreLocal();
+		}
+	}, [isServerNoteList, onServerLoadMore, handleLoadMoreLocal]);
 
 	// 階層コンテキストを正規化して検知（inbox / drafts / diaries / domain:exact）
 	const resolvedContext = useMemo(() => {
@@ -140,11 +214,16 @@ export function MiddlePaneList(props: Props) {
 		if (prevContextRef.current !== resolvedContext) {
 			setIsSelectMode(false);
 			setSelectedIds(new Set());
-			setFilterType("all");
+			if (!onFilterTypeChange) {
+				setInternalFilterType("all");
+			}
+			if (!onSearchSubmit) {
+				setInternalSubmittedSearch("");
+			}
 			setVisibleCount(defaultBatchSize);
 			prevContextRef.current = resolvedContext;
 		}
-	}, [resolvedContext, defaultBatchSize]);
+	}, [resolvedContext, defaultBatchSize, onFilterTypeChange, onSearchSubmit]);
 
 	const handleTabSwitch = useCallback(() => {
 		if (scrollRef.current) {
@@ -353,7 +432,6 @@ export function MiddlePaneList(props: Props) {
 					id: String(active.id),
 					updates: { sort_order: newOrder },
 				});
-				router.refresh();
 			} catch (error) {
 				console.error("Failed to update note order:", error);
 				setLocalItems(items);
@@ -361,11 +439,11 @@ export function MiddlePaneList(props: Props) {
 				setIsSorting(false);
 			}
 		},
-		[localItems, isSorting, currentExact, updateNote, router, items],
+		[localItems, isSorting, currentExact, updateNote, items],
 	);
 
 	const displayItems = useMemo(() => {
-		return localItems.filter((item): item is Note | Draft => {
+		return localItems.filter((item): item is SlimNote | Draft => {
 			const isDiary = "date" in item && !("note_type" in item);
 			if (isDiary) return false;
 
@@ -381,6 +459,9 @@ export function MiddlePaneList(props: Props) {
 	}, [localItems, showResolved, filterType]);
 
 	const searchedDisplayItems = useMemo(() => {
+		if (isServerNoteList) {
+			return displayItems;
+		}
 		return displayItems.filter((item) => {
 			if (!query) return true;
 			const contentMatch =
@@ -392,57 +473,18 @@ export function MiddlePaneList(props: Props) {
 				item.tags?.some((t) => t.toLowerCase().includes(query));
 			return contentMatch || titleMatch || tagsMatch;
 		});
-	}, [displayItems, query]);
+	}, [isServerNoteList, displayItems, query]);
 
-	const isSearchActive = !!inputValue || !!searchParams.get("tags");
+	const isSearchActive = Boolean(
+		submittedSearch || searchParams.get("q") || searchParams.get("tags"),
+	);
 
-	// 実際に中ペインにノートカード一覧が描画されるコンテキストかを厳密に判定（フォルダ階層表示時は除外）
-	const isNoteListRendered = useMemo(() => {
-		if (currentView === "drafts" || currentView === "diaries") return false;
-		if (currentView === "domains" && !currentDomain) return false;
-		if (currentDomain && currentDomain !== "inbox" && !currentExact)
-			return false;
-		return !!currentView || !!currentDomain || !!currentExact || isSearchActive;
-	}, [currentView, currentDomain, currentExact, isSearchActive]);
-
-	// 可視範囲（visibleCount）内の未取得ノート本文を 100ms デバウンスで自動バッチフェッチ
-	useEffect(() => {
-		if (!isNoteListRendered) return;
-
-		const currentVisible = searchedDisplayItems.slice(0, visibleCount);
-		const missingIds = currentVisible
-			.filter(
-				(item): item is Note =>
-					"note_type" in item &&
-					item.content === undefined &&
-					!inFlightIdsRef.current.has(item.id),
-			)
-			.map((item) => item.id);
-
-		if (missingIds.length === 0) return;
-
-		const timer = setTimeout(async () => {
-			for (const id of missingIds) {
-				inFlightIdsRef.current.add(id);
-			}
-			try {
-				await fetchNoteContentsAsync(missingIds);
-			} catch (err) {
-				console.error("Failed to fetch note contents:", err);
-			} finally {
-				for (const id of missingIds) {
-					inFlightIdsRef.current.delete(id);
-				}
-			}
-		}, 100);
-
-		return () => clearTimeout(timer);
-	}, [
-		isNoteListRendered,
-		searchedDisplayItems,
-		visibleCount,
-		fetchNoteContentsAsync,
-	]);
+	const effectiveVisibleCount = isServerNoteList
+		? searchedDisplayItems.length
+		: visibleCount;
+	const hasMore = isServerNoteList
+		? serverHasMore
+		: visibleCount < searchedDisplayItems.length;
 
 	return (
 		<div className="flex flex-col h-full bg-base-bg md:border-r md:border-base-border md:w-96">
@@ -461,9 +503,9 @@ export function MiddlePaneList(props: Props) {
 					inputValue={inputValue}
 					onInputChange={setInputValue}
 					filterType={filterType}
-					onFilterTypeChange={setFilterType}
+					onFilterTypeChange={handleFilterTypeChange}
 					showResolved={showResolved}
-					onShowResolvedChange={setShowResolved}
+					onShowResolvedChange={handleShowResolvedChange}
 					isSelectMode={isSelectMode}
 					onSelectModeChange={setIsSelectMode}
 					selectedCount={selectedIds.size}
@@ -474,6 +516,11 @@ export function MiddlePaneList(props: Props) {
 					onBack={handleBack}
 					domainSortOrder={domainSortOrder}
 					onDomainSortOrderChange={handleDomainSortOrderChange}
+					isServerSearchMode={isServerNoteList}
+					submittedSearch={submittedSearch}
+					onSearchSubmit={handleSearchSubmit}
+					totalCount={totalCount}
+					onResolveBulkCopyNotes={onResolveBulkCopyNotes}
 				/>
 			</div>
 
@@ -481,7 +528,8 @@ export function MiddlePaneList(props: Props) {
 			<MiddlePaneContent
 				items={localItems}
 				searchedDisplayItems={searchedDisplayItems}
-				groupedNotes={groupedNotes}
+				domainSummaries={domainSummaries}
+				domainPages={domainPages}
 				currentView={currentView}
 				currentDomain={currentDomain}
 				currentExact={currentExact}
@@ -501,7 +549,8 @@ export function MiddlePaneList(props: Props) {
 				onUpdateParams={updateParams}
 				scrollRef={scrollRef}
 				isLoading={isLoading}
-				visibleCount={visibleCount}
+				visibleCount={effectiveVisibleCount}
+				hasMore={hasMore}
 				onLoadMore={handleLoadMore}
 				bulkExitingIds={bulkExitingIds}
 				domainSortOrder={domainSortOrder}

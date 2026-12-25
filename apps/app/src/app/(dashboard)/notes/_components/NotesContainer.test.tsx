@@ -1,8 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { useSearchParams } from "next/navigation";
-import { describe, expect, it, vi } from "vitest";
-import { useFetchNotes } from "@/hooks/useNotesQuery";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+	Note,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
+	NotesListPageResult,
+	SlimNote,
+} from "../types";
 import { NotesContainer } from "./NotesContainer";
 
 // モック: Next.js Navigation
@@ -16,28 +22,97 @@ vi.mock("next/navigation", () => ({
 	}),
 }));
 
-const mockFetchContentMutate = vi.fn();
+const mockFetchNoteDomainSummaries = vi.fn(
+	(_options?: { enabled?: boolean }) => ({
+		data: [] as NoteDomainSummary[] | undefined,
+		isLoading: false,
+	}),
+);
+
+const mockFetchNoteDomainPages = vi.fn(
+	(_domain?: string | null, _options?: { enabled?: boolean }) => ({
+		data: {
+			all_unresolved_count: 0,
+			domain_unresolved_count: 0,
+			pages: [],
+		} as NoteDomainPagesResult | undefined,
+		isLoading: false,
+	}),
+);
+
+const mockFetchNotesList = vi.fn(
+	(_params?: unknown, _options?: { enabled?: boolean }) => ({
+		data: {
+			pages: [{ total_count: 0, has_more: false, items: [] as SlimNote[] }],
+			pageParams: [0],
+		} as { pages: NotesListPageResult[]; pageParams: number[] } | undefined,
+		isLoading: false,
+		hasNextPage: false,
+		isFetchingNextPage: false,
+		fetchNextPage: vi.fn(),
+	}),
+);
+
+const mockFetchNote = vi.fn(
+	(_id?: string, _options?: { enabled?: boolean }) => ({
+		data: undefined as Note | undefined,
+		isLoading: false,
+	}),
+);
+
+const mockSearchNotes = vi.fn(
+	(_q?: string, _tags?: string, _options?: { enabled?: boolean }) => ({
+		data: { notes: [] as Note[], drafts: [] as unknown[] } as
+			| { notes: Note[]; drafts: unknown[] }
+			| undefined,
+		isLoading: false,
+	}),
+);
+
 const mockDraftsResult = { data: [], isLoading: false };
 const mockDiariesResult = { data: [], isLoading: false };
 
-// モック: Hooks (ZustandやReact Queryの部分を純粋な値としてモック化)
-vi.mock("@/hooks/useNotesQuery", () => ({
-	useFetchNotes: vi.fn(),
-	useFetchNoteContents: vi.fn(() => ({ mutate: mockFetchContentMutate })),
-}));
-
+const mockFetchDrafts = vi.fn(
+	(_initialData?: unknown, _options?: { enabled?: boolean }) =>
+		mockDraftsResult,
+);
 const mockFetchDraft = vi.fn((_id?: string) => ({
 	data: undefined,
 	isLoading: false,
 }));
+const mockFetchDiaries = vi.fn(
+	(_options?: { enabled?: boolean }) => mockDiariesResult,
+);
+
+vi.mock("@/hooks/useNotesQuery", () => ({
+	BULK_COPY_MAX_NOTES: 100,
+	NOTES_QUERY_KEY: ["notes"],
+	useFetchNoteDomainSummaries: (options?: { enabled?: boolean }) =>
+		mockFetchNoteDomainSummaries(options),
+	useFetchNoteDomainPages: (
+		domain?: string | null,
+		options?: { enabled?: boolean },
+	) => mockFetchNoteDomainPages(domain, options),
+	useFetchNotesList: (params?: unknown, options?: { enabled?: boolean }) =>
+		mockFetchNotesList(params, options),
+	useFetchNote: (id?: string, options?: { enabled?: boolean }) =>
+		mockFetchNote(id, options),
+	useSearchNotes: (
+		q?: string,
+		tags?: string,
+		options?: { enabled?: boolean },
+	) => mockSearchNotes(q, tags, options),
+}));
 
 vi.mock("@/hooks/useDraftsQuery", () => ({
-	useFetchDrafts: () => mockDraftsResult,
+	useFetchDrafts: (initialData?: unknown, options?: { enabled?: boolean }) =>
+		mockFetchDrafts(initialData, options),
 	useFetchDraft: (id?: string) => mockFetchDraft(id),
 }));
 
 vi.mock("@/hooks/useDiariesQuery", () => ({
-	useFetchDiaries: () => mockDiariesResult,
+	useFetchDiaries: (options?: { enabled?: boolean }) =>
+		mockFetchDiaries(options),
 }));
 
 vi.mock("./MiddlePaneList", () => ({
@@ -57,7 +132,16 @@ vi.mock("./MiddlePaneList", () => ({
 }));
 
 vi.mock("./RightPaneDetail", () => ({
-	RightPaneDetail: () => <div data-testid="right-pane" />,
+	RightPaneDetail: (props: { note?: Note; isLoading?: boolean }) => (
+		<div
+			data-testid="right-pane"
+			data-note-id={props.note?.id ?? ""}
+			data-note-content={
+				props.note?.content === undefined ? "__UNDEFINED__" : props.note.content
+			}
+			data-loading={String(Boolean(props.isLoading))}
+		/>
+	),
 }));
 
 // window.matchMedia のモック
@@ -75,7 +159,217 @@ Object.defineProperty(window, "matchMedia", {
 	})),
 });
 
-describe("NotesContainer - URL Normalization & Async Rendering", () => {
+function renderNotesContainer() {
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	return render(
+		<QueryClientProvider client={queryClient}>
+			<NotesContainer />
+		</QueryClientProvider>,
+	);
+}
+
+const createSlimNote = (overrides: Partial<SlimNote> = {}): SlimNote => ({
+	id: "note-1",
+	user_id: "user-1",
+	url_pattern: "inbox",
+	scope: "inbox",
+	note_type: "info",
+	content: "Short note body",
+	is_truncated: false,
+	is_pinned: false,
+	is_resolved: false,
+	is_favorite: false,
+	is_expanded: false,
+	sort_order: 0,
+	created_at: "2026-08-01T00:00:00.000Z",
+	updated_at: "2026-08-01T00:00:00.000Z",
+	draft_id: null,
+	tags: [],
+	deleted_at: null,
+	...overrides,
+});
+
+describe("NotesContainer - Context RPC Routing & Lazy Hydration", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockFetchNoteDomainSummaries.mockReturnValue({
+			data: [],
+			isLoading: false,
+		});
+		mockFetchNoteDomainPages.mockReturnValue({
+			data: {
+				all_unresolved_count: 0,
+				domain_unresolved_count: 0,
+				pages: [],
+			},
+			isLoading: false,
+		});
+		mockFetchNotesList.mockReturnValue({
+			data: {
+				pages: [{ total_count: 0, has_more: false, items: [] }],
+				pageParams: [0],
+			},
+			isLoading: false,
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			fetchNextPage: vi.fn(),
+		});
+		mockFetchNote.mockReturnValue({
+			data: undefined,
+			isLoading: false,
+		});
+		mockSearchNotes.mockReturnValue({
+			data: { notes: [], drafts: [] },
+			isLoading: false,
+		});
+	});
+
+	it("view=domains（ドメイン未選択）では useFetchNoteDomainSummaries のみ enabled: true となること", () => {
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams("?view=domains") as unknown as ReturnType<
+				typeof useSearchParams
+			>,
+		);
+
+		renderNotesContainer();
+
+		expect(mockFetchNoteDomainSummaries).toHaveBeenCalledWith({
+			enabled: true,
+		});
+		expect(mockFetchNoteDomainPages).toHaveBeenCalledWith(undefined, {
+			enabled: false,
+		});
+		expect(mockFetchNotesList).toHaveBeenCalledWith(expect.anything(), {
+			enabled: false,
+		});
+		expect(mockFetchDrafts).toHaveBeenCalledWith(undefined, { enabled: false });
+		expect(mockFetchDiaries).toHaveBeenCalledWith({ enabled: false });
+	});
+
+	it("domain=example.com（exact未指定）では useFetchNoteDomainPages のみ enabled: true となること", () => {
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams("?domain=example.com") as unknown as ReturnType<
+				typeof useSearchParams
+			>,
+		);
+
+		renderNotesContainer();
+
+		expect(mockFetchNoteDomainSummaries).toHaveBeenCalledWith({
+			enabled: false,
+		});
+		expect(mockFetchNoteDomainPages).toHaveBeenCalledWith("example.com", {
+			enabled: true,
+		});
+		expect(mockFetchNotesList).toHaveBeenCalledWith(expect.anything(), {
+			enabled: false,
+		});
+	});
+
+	it("domain=example.com&exact=domain では useFetchNotesList(scopeType: 'domain_only') のみ enabled: true となること", () => {
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams(
+				"?domain=example.com&exact=domain",
+			) as unknown as ReturnType<typeof useSearchParams>,
+		);
+
+		renderNotesContainer();
+
+		expect(mockFetchNoteDomainSummaries).toHaveBeenCalledWith({
+			enabled: false,
+		});
+		expect(mockFetchNoteDomainPages).toHaveBeenCalledWith("example.com", {
+			enabled: false,
+		});
+		expect(mockFetchNotesList).toHaveBeenCalledWith(
+			expect.objectContaining({
+				scopeType: "domain_only",
+				domain: "example.com",
+				exact: "domain",
+			}),
+			{ enabled: true },
+		);
+	});
+
+	it("is_truncated: false の短文ノート選択時は useFetchNote が enabled: false となり、RightPaneDetail に content がそのまま渡ること", async () => {
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams(
+				"?view=inbox&noteId=short-note-1",
+			) as unknown as ReturnType<typeof useSearchParams>,
+		);
+
+		const shortNote = createSlimNote({
+			id: "short-note-1",
+			content: "Short body instant render",
+			is_truncated: false,
+		});
+		mockFetchNotesList.mockReturnValue({
+			data: {
+				pages: [{ total_count: 1, has_more: false, items: [shortNote] }],
+				pageParams: [0],
+			},
+			isLoading: false,
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			fetchNextPage: vi.fn(),
+		});
+
+		renderNotesContainer();
+
+		await waitFor(() => {
+			expect(mockFetchNote).toHaveBeenCalledWith("short-note-1", {
+				enabled: false,
+			});
+			const rightPane = screen.getByTestId("right-pane");
+			expect(rightPane.getAttribute("data-note-id")).toBe("short-note-1");
+			expect(rightPane.getAttribute("data-note-content")).toBe(
+				"Short body instant render",
+			);
+		});
+	});
+
+	it("is_truncated: true の長文ノート選択時は useFetchNote が enabled: true となり、詳細未到着の間は切り詰めスニペットが RightPaneDetail へ渡らないこと", async () => {
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams(
+				"?view=inbox&noteId=long-note-1",
+			) as unknown as ReturnType<typeof useSearchParams>,
+		);
+
+		const longNoteSnippet = createSlimNote({
+			id: "long-note-1",
+			content: "A".repeat(200),
+			is_truncated: true,
+		});
+		mockFetchNotesList.mockReturnValue({
+			data: {
+				pages: [{ total_count: 1, has_more: false, items: [longNoteSnippet] }],
+				pageParams: [0],
+			},
+			isLoading: false,
+			hasNextPage: false,
+			isFetchingNextPage: false,
+			fetchNextPage: vi.fn(),
+		});
+		mockFetchNote.mockReturnValue({
+			data: undefined,
+			isLoading: true,
+		});
+
+		renderNotesContainer();
+
+		await waitFor(() => {
+			expect(mockFetchNote).toHaveBeenCalledWith("long-note-1", {
+				enabled: true,
+			});
+			const rightPane = screen.getByTestId("right-pane");
+			expect(rightPane.getAttribute("data-note-id")).toBe("long-note-1");
+			expect(rightPane.getAttribute("data-note-content")).toBe("__UNDEFINED__");
+			expect(rightPane.getAttribute("data-loading")).toBe("true");
+		});
+	});
+
 	it("view=exact などの非正規なパラメータが渡されても、effectiveView として 'domains' に自動フォールバックされること", async () => {
 		vi.mocked(useSearchParams).mockReturnValue(
 			new URLSearchParams(
@@ -83,22 +377,7 @@ describe("NotesContainer - URL Normalization & Async Rendering", () => {
 			) as unknown as ReturnType<typeof useSearchParams>,
 		);
 
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [
-				{
-					id: "note-1",
-					content: "Exact fallback test",
-					url_pattern: "example.com",
-					scope: "domain",
-					is_pinned: false,
-					sort_order: 0,
-					created_at: new Date().toISOString(),
-				},
-			],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
+		renderNotesContainer();
 
 		await waitFor(() => {
 			const middlePane = screen.getByTestId("middle-pane");
@@ -107,319 +386,31 @@ describe("NotesContainer - URL Normalization & Async Rendering", () => {
 		});
 	});
 
-	it("URLの q パラメータに基づいて、フロントエンドでノートが正しくフィルタリングされること", async () => {
+	it("キャッシュがない初回読み込み時は loading が true となること", () => {
 		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams("?q=match") as unknown as ReturnType<
+			new URLSearchParams("?view=domains") as unknown as ReturnType<
 				typeof useSearchParams
 			>,
 		);
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [
-				{
-					id: "note-1",
-					content: "This is a match",
-					url_pattern: "example.com",
-					scope: "inbox",
-					is_pinned: false,
-					sort_order: 0,
-					created_at: new Date().toISOString(),
-				},
-				{
-					id: "note-2",
-					content: "No luck here",
-					url_pattern: "example.com",
-					scope: "inbox",
-					is_pinned: false,
-					sort_order: 0,
-					created_at: new Date().toISOString(),
-				},
-			],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			const middlePane = screen.getByTestId("middle-pane");
-			expect(middlePane).toBeInTheDocument();
-			expect(middlePane).toHaveTextContent("1 items");
-		});
-	});
-
-	it("Slim Fetching対応: content が undefined のノートは、検索クエリがあってもフィルタリングされずに残ること", async () => {
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams("?q=anything") as unknown as ReturnType<
-				typeof useSearchParams
-			>,
-		);
-
-		const fetchNotesData = [
-			{
-				id: "note-loading",
-				content: undefined,
-				url_pattern: "example.com",
-				scope: "inbox",
-				is_pinned: false,
-				sort_order: 0,
-				created_at: new Date().toISOString(),
-			},
-			{
-				id: "note-mismatch",
-				content: "No match",
-				url_pattern: "example.com",
-				scope: "inbox",
-				is_pinned: false,
-				sort_order: 0,
-				created_at: new Date().toISOString(),
-			},
-		];
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: fetchNotesData,
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			expect(screen.getByTestId("middle-pane")).toBeInTheDocument();
-		});
-	});
-});
-
-describe("NotesContainer - Skeleton & Cache Strategy", () => {
-	it("bypasses skeleton immediately (0ms) when cache exists", async () => {
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams("") as unknown as ReturnType<typeof useSearchParams>,
-		);
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [
-				{
-					id: "cached-note",
-					content: "Cached note content",
-					url_pattern: "example.com",
-					scope: "inbox",
-					is_pinned: false,
-					sort_order: 0,
-					created_at: new Date().toISOString(),
-				},
-			],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			const middlePane = screen.getByTestId("middle-pane");
-			expect(middlePane).toBeInTheDocument();
-			// キャッシュが存在するため loading は false
-			expect(middlePane.getAttribute("data-loading")).toBe("false");
-		});
-	});
-
-	it("holds skeleton for 200ms when fetching fresh data without cache to prevent flicker", async () => {
-		vi.useFakeTimers();
-
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams("") as unknown as ReturnType<typeof useSearchParams>,
-		);
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [],
+		mockFetchNoteDomainSummaries.mockReturnValue({
+			data: undefined,
 			isLoading: true,
-		} as unknown as ReturnType<typeof useFetchNotes>);
+		});
 
-		render(<NotesContainer />);
+		renderNotesContainer();
 
-		// データ取得中かつキャッシュがないため loading は true
 		const middlePane = screen.getByTestId("middle-pane");
 		expect(middlePane.getAttribute("data-loading")).toBe("true");
-
-		vi.useRealTimers();
-	});
-
-	it("入力パラメータのDeferred化によりヘッダーUIが0msで正常レンダリングされること", async () => {
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams("view=domains") as unknown as ReturnType<
-				typeof useSearchParams
-			>,
-		);
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		const queryClient = new QueryClient({
-			defaultOptions: { queries: { retry: false } },
-		});
-
-		render(
-			<QueryClientProvider client={queryClient}>
-				<NotesContainer />
-			</QueryClientProvider>,
-		);
-
-		await waitFor(() => {
-			expect(
-				screen.getByTestId("middle-pane") ||
-					screen.getByRole("navigation", { name: "ビュー切り替え" }),
-			).toBeInTheDocument();
-		});
-	});
-});
-
-describe("NotesContainer - exact=all All Notes Integration", () => {
-	it("combines domain notes and all page notes sorted correctly when exact=all", async () => {
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams(
-				"?view=domains&domain=example.com&exact=all",
-			) as unknown as ReturnType<typeof useSearchParams>,
-		);
-
-		const notesData = [
-			{
-				id: "domain-note-1",
-				content: "Domain Note 1",
-				url_pattern: "example.com",
-				scope: "domain",
-				is_pinned: false,
-				sort_order: 2.0,
-				created_at: "2026-08-01T00:00:00.000Z",
-			},
-			{
-				id: "page-note-pinned",
-				content: "Pinned Page Note",
-				url_pattern: "example.com/page-1",
-				scope: "exact",
-				is_pinned: true,
-				sort_order: 5.0,
-				created_at: "2026-08-01T00:00:00.000Z",
-			},
-			{
-				id: "page-note-2",
-				content: "Page Note 2",
-				url_pattern: "example.com/page-2",
-				scope: "exact",
-				is_pinned: false,
-				sort_order: 1.0,
-				created_at: "2026-08-02T00:00:00.000Z",
-			},
-		];
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: notesData,
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			const middlePane = screen.getByTestId("middle-pane");
-			expect(middlePane).toBeInTheDocument();
-			// 3件すべてが統合されて表示対象になること
-			expect(middlePane).toHaveTextContent("3 items");
-		});
-	});
-
-	it("separates exact=all (created_at DESC) and exact=domain (is_pinned & sort_order)", async () => {
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams(
-				"?view=domains&domain=example.com&exact=domain",
-			) as unknown as ReturnType<typeof useSearchParams>,
-		);
-
-		const notesData = [
-			{
-				id: "domain-note-1",
-				content: "Domain Note 1",
-				url_pattern: "example.com",
-				scope: "domain",
-				is_pinned: false,
-				sort_order: 2.0,
-				created_at: "2026-08-01T00:00:00.000Z",
-			},
-			{
-				id: "domain-note-2",
-				content: "Domain Note 2",
-				url_pattern: "example.com",
-				scope: "domain",
-				is_pinned: true,
-				sort_order: 5.0,
-				created_at: "2026-07-01T00:00:00.000Z",
-			},
-			{
-				id: "page-note-1",
-				content: "Page Note 1",
-				url_pattern: "example.com/page-1",
-				scope: "exact",
-				is_pinned: false,
-				sort_order: 1.0,
-				created_at: "2026-08-02T00:00:00.000Z",
-			},
-		];
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: notesData,
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			const middlePane = screen.getByTestId("middle-pane");
-			// exact=domain の場合はドメイン直下の2件のみ抽出される
-			expect(middlePane).toHaveTextContent("2 items");
-		});
-	});
-
-	it("hydrates selectedNote content immediately even when selectedNote is outside middle-pane filteredItems", async () => {
-		mockFetchContentMutate.mockClear();
-		vi.mocked(useSearchParams).mockReturnValue(
-			new URLSearchParams(
-				"?view=domains&domain=other.com&noteId=unhydrated-selected-note",
-			) as unknown as ReturnType<typeof useSearchParams>,
-		);
-
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [
-				{
-					id: "unhydrated-selected-note",
-					content: undefined,
-					url_pattern: "example.com",
-					scope: "domain",
-					is_pinned: false,
-					sort_order: 0,
-					created_at: new Date().toISOString(),
-				},
-			],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
-
-		render(<NotesContainer />);
-
-		await waitFor(() => {
-			expect(mockFetchContentMutate).toHaveBeenCalledWith([
-				"unhydrated-selected-note",
-			]);
-		});
 	});
 
 	it("draftId 指定時に useFetchDraft でドラフト詳細を個別取得すること", async () => {
-		mockFetchDraft.mockClear();
 		vi.mocked(useSearchParams).mockReturnValue(
 			new URLSearchParams(
 				"?view=drafts&draftId=draft-1",
 			) as unknown as ReturnType<typeof useSearchParams>,
 		);
-		vi.mocked(useFetchNotes).mockReturnValue({
-			data: [],
-			isLoading: false,
-		} as unknown as ReturnType<typeof useFetchNotes>);
 
-		render(<NotesContainer />);
+		renderNotesContainer();
 
 		await waitFor(() => {
 			expect(mockFetchDraft).toHaveBeenCalledWith("draft-1");

@@ -58,6 +58,8 @@ export function DomainFavicon({
 			ref={imgRef}
 			src={faviconUrl}
 			alt=""
+			loading="lazy"
+			decoding="async"
 			className={`${sizeClassName} shrink-0 object-contain align-middle`}
 			onError={() => setIsFallback(true)}
 			onLoad={(e) => {

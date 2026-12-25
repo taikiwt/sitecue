@@ -14,7 +14,11 @@ vi.mock("next/navigation", () => ({
 const mockSearchNotes = vi.fn();
 const mockFetchNoteContents = vi.fn();
 vi.mock("@/hooks/useNotesQuery", () => ({
-	useSearchNotes: (q: string) => mockSearchNotes(q),
+	useSearchNotes: (
+		q?: string,
+		tags?: string,
+		options?: { enabled?: boolean },
+	) => mockSearchNotes(q, tags, options),
 	useFetchNoteContents: () => ({ mutate: mockFetchNoteContents }),
 }));
 
@@ -252,12 +256,16 @@ describe("SearchModal Context Jump", () => {
 		const input = screen.getByPlaceholderText(/search notes/i);
 		fireEvent.change(input, { target: { value: "Test" } });
 
-		expect(mockSearchNotes).not.toHaveBeenCalledWith("Test");
+		expect(mockSearchNotes).not.toHaveBeenCalledWith("Test", undefined, {
+			enabled: true,
+		});
 
 		fireEvent.keyDown(input, { key: "Enter" });
 
 		await waitFor(() => {
-			expect(mockSearchNotes).toHaveBeenCalledWith("Test");
+			expect(mockSearchNotes).toHaveBeenCalledWith("Test", undefined, {
+				enabled: true,
+			});
 		});
 	});
 
@@ -467,7 +475,7 @@ describe("SearchModal Context Jump", () => {
 		});
 	});
 
-	it("モーダル閉鎖中は useSearchDiaries に enabled: false を渡し、開放時も検索確定前は空文字を渡すこと", () => {
+	it("モーダル閉鎖中および検索確定前は useSearchNotes / useSearchDiaries に適切な enabled 制御を渡すこと", () => {
 		mockSearchNotes.mockReturnValue({
 			data: { notes: [], drafts: [] },
 			isLoading: false,
@@ -480,6 +488,9 @@ describe("SearchModal Context Jump", () => {
 				<SearchModal isOpen={false} onClose={vi.fn()} />
 			</QueryClientProvider>,
 		);
+		expect(mockSearchNotes).toHaveBeenCalledWith("", undefined, {
+			enabled: false,
+		});
 		expect(mockSearchDiaries).toHaveBeenCalledWith("", { enabled: false });
 
 		rerender(
@@ -487,6 +498,9 @@ describe("SearchModal Context Jump", () => {
 				<SearchModal isOpen={true} onClose={vi.fn()} />
 			</QueryClientProvider>,
 		);
+		expect(mockSearchNotes).toHaveBeenCalledWith("", undefined, {
+			enabled: false,
+		});
 		expect(mockSearchDiaries).toHaveBeenCalledWith("", { enabled: true });
 	});
 });

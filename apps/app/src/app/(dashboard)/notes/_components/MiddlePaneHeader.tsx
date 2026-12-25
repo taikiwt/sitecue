@@ -26,6 +26,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { SearchInputBase } from "@/components/ui/search-input-base";
+import { BULK_COPY_MAX_NOTES } from "@/hooks/useNotesQuery";
 import { cn } from "@/lib/utils";
 import type { Draft, Note } from "../types";
 
@@ -54,6 +55,11 @@ interface MiddlePaneHeaderProps {
 	onBack: () => void;
 	domainSortOrder?: DomainSortOrder;
 	onDomainSortOrderChange?: (order: DomainSortOrder) => void;
+	isServerSearchMode?: boolean;
+	submittedSearch?: string;
+	onSearchSubmit?: (query: string) => void;
+	totalCount?: number;
+	onResolveBulkCopyNotes?: () => Promise<Note[]>;
 }
 
 export function MiddlePaneHeader({
@@ -78,6 +84,11 @@ export function MiddlePaneHeader({
 	onBack,
 	domainSortOrder,
 	onDomainSortOrderChange,
+	isServerSearchMode = false,
+	submittedSearch = "",
+	onSearchSubmit,
+	totalCount,
+	onResolveBulkCopyNotes,
 }: MiddlePaneHeaderProps) {
 	const { t } = useTranslation();
 	const searchParams = useSearchParams();
@@ -86,6 +97,7 @@ export function MiddlePaneHeader({
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	const [isCopyPopoverOpen, setIsCopyPopoverOpen] = useState(false);
+	const [isCopyingBulk, setIsCopyingBulk] = useState(false);
 	const [copiedType, setCopiedType] = useState<"text" | "json" | null>(null);
 	const copyTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -131,44 +143,47 @@ export function MiddlePaneHeader({
 		};
 	}, [currentView, currentDomain, currentExact, onInputChange]);
 
-	// 一括コピー（表示中の displayItems をそのまま SSOT として対象化）
-	const handleCopyAsText = async () => {
-		const noteItems = displayItems.filter(
-			(item): item is Note => "note_type" in item,
-		);
-		const text = noteItems
-			.map((item) => item.content || "")
-			.join("\n\n---\n\n");
-		await navigator.clipboard.writeText(text);
-		setCopiedType("text");
+	const fallbackNoteCount = displayItems.filter(
+		(item): item is Note => "note_type" in item,
+	).length;
+	const effectiveTotalCount = totalCount ?? fallbackNoteCount;
+	const isBulkCopyOverLimit = effectiveTotalCount > BULK_COPY_MAX_NOTES;
+	const isBulkCopyDisabled =
+		effectiveTotalCount === 0 || isBulkCopyOverLimit || isCopyingBulk;
 
-		if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-		copyTimerRef.current = setTimeout(() => {
-			setIsCopyPopoverOpen(false);
-			setCopiedType(null);
-		}, 1000);
+	const executeBulkCopy = async (format: "text" | "json") => {
+		if (isBulkCopyDisabled) return;
+		setIsCopyingBulk(true);
+		try {
+			const noteItems = onResolveBulkCopyNotes
+				? await onResolveBulkCopyNotes()
+				: displayItems.filter((item): item is Note => "note_type" in item);
+			const payload =
+				format === "text"
+					? noteItems.map((item) => item.content || "").join("\n\n---\n\n")
+					: JSON.stringify(
+							noteItems.map((note) => ({
+								type: note.note_type,
+								content: note.content || "",
+							})),
+							null,
+							2,
+						);
+			await navigator.clipboard.writeText(payload);
+			setCopiedType(format);
+			if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = setTimeout(() => {
+				setIsCopyPopoverOpen(false);
+				setCopiedType(null);
+			}, 1000);
+		} finally {
+			setIsCopyingBulk(false);
+		}
 	};
 
-	const handleCopyAsJson = async () => {
-		const simplifiedItems = displayItems
-			.filter((item): item is Note => "note_type" in item)
-			.map((note) => ({
-				type: note.note_type,
-				content: note.content || "",
-			}));
-
-		const json = JSON.stringify(simplifiedItems, null, 2);
-		await navigator.clipboard.writeText(json);
-		setCopiedType("json");
-
-		if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-		copyTimerRef.current = setTimeout(() => {
-			setIsCopyPopoverOpen(false);
-			setCopiedType(null);
-		}, 1000);
-	};
-
-	const isSearchActive = !!inputValue || !!searchParams.get("tags");
+	const isSearchActive = Boolean(
+		submittedSearch || searchParams.get("q") || searchParams.get("tags"),
+	);
 	const isSelected =
 		!!currentView || !!currentDomain || !!currentExact || isSearchActive;
 	const isRouteDomains = currentView === "domains" && !currentDomain;
@@ -233,6 +248,15 @@ export function MiddlePaneHeader({
 	const plusTitle = isDiariesView
 		? t("notes.newDiaryLog")
 		: t("notes.newNoteHere");
+	const filterPlaceholder = isRouteDomains
+		? t("notes.filterDomainsPlaceholder")
+		: isPageListLevel
+			? t("notes.filterPagesPlaceholder")
+			: currentView === "drafts"
+				? t("notes.filterDraftsPlaceholder")
+				: currentView === "diaries"
+					? t("notes.filterDiariesPlaceholder")
+					: t("notes.searchInListPlaceholder");
 
 	return (
 		<div className="space-y-3">
@@ -344,6 +368,9 @@ export function MiddlePaneHeader({
 						onChange={onInputChange}
 						onClear={() => {
 							onInputChange("");
+							if (isServerSearchMode) {
+								onSearchSubmit?.("");
+							}
 							const params = new URLSearchParams(searchParams.toString());
 							if (params.has("q")) {
 								params.delete("q");
@@ -353,9 +380,12 @@ export function MiddlePaneHeader({
 							}
 						}}
 						onSubmit={() => {
+							if (isServerSearchMode) {
+								onSearchSubmit?.(inputValue.trim());
+							}
 							searchInputRef.current?.blur();
 						}}
-						placeholder={t("notes.searchNotesPlaceholder")}
+						placeholder={filterPlaceholder}
 						className="rounded-full text-base md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-border/50"
 						autoFocus={false}
 					/>
@@ -408,14 +438,23 @@ export function MiddlePaneHeader({
 									/>
 								}
 							/>
-							<PopoverContent align="end" className="w-48 p-2 rounded-xl">
+							<PopoverContent align="end" className="w-56 p-2 rounded-xl">
 								<div className="flex flex-col gap-1">
+									{isBulkCopyOverLimit && (
+										<p className="px-2 py-1.5 text-xs text-muted-foreground leading-relaxed border-b border-base-border/60 mb-1">
+											{t("notes.bulkCopyLimitNotice", {
+												max: BULK_COPY_MAX_NOTES,
+												count: effectiveTotalCount,
+											})}
+										</p>
+									)}
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										onClick={handleCopyAsText}
-										className="flex items-center justify-start gap-2 w-full px-2 py-1.5 font-medium rounded-lg text-neutral-500 hover:text-neutral-900 cursor-pointer"
+										disabled={isBulkCopyDisabled}
+										onClick={() => void executeBulkCopy("text")}
+										className="flex items-center justify-start gap-2 w-full px-2 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-action cursor-pointer"
 									>
 										{copiedType === "text" ? (
 											<Check
@@ -425,16 +464,19 @@ export function MiddlePaneHeader({
 										) : (
 											<FileText aria-hidden="true" className="w-3.5 h-3.5" />
 										)}
-										{copiedType === "text"
-											? t("common.copied")
-											: t("notes.asText")}
+										{isCopyingBulk
+											? t("notes.bulkCopyPreparing")
+											: copiedType === "text"
+												? t("common.copied")
+												: t("notes.asText")}
 									</Button>
 									<Button
 										type="button"
 										variant="ghost"
 										size="sm"
-										onClick={handleCopyAsJson}
-										className="flex items-center justify-start gap-2 w-full px-2 py-1.5 font-medium rounded-lg text-neutral-500 hover:text-neutral-900 cursor-pointer"
+										disabled={isBulkCopyDisabled}
+										onClick={() => void executeBulkCopy("json")}
+										className="flex items-center justify-start gap-2 w-full px-2 py-1.5 font-medium rounded-lg text-muted-foreground hover:text-action cursor-pointer"
 									>
 										{copiedType === "json" ? (
 											<Check
@@ -444,9 +486,11 @@ export function MiddlePaneHeader({
 										) : (
 											<FileJson aria-hidden="true" className="w-3.5 h-3.5" />
 										)}
-										{copiedType === "json"
-											? t("common.copied")
-											: t("notes.asJson")}
+										{isCopyingBulk
+											? t("notes.bulkCopyPreparing")
+											: copiedType === "json"
+												? t("common.copied")
+												: t("notes.asJson")}
 									</Button>
 								</div>
 							</PopoverContent>

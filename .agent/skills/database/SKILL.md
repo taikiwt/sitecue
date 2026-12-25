@@ -12,6 +12,8 @@ description: Supabase、RLS、マイグレーション、およびデータ操�
 - **日付SSOT**: 時差ズレを防ぐため、日付（`date`）は常にブラウザローカルタイムゾーンに基づく `YYYY-MM-DD` 形式のプレーン文字列としてDALへ渡し、完全一致で保存・判定すること。
 - **Diaries アトミック追記仕様**: 初回入力は `[HH:MM]\n本文`、同一日の追記時は既存本文の末尾に改行2つ（`\n\n`）を挟んで `[HH:MM]\n本文` をアトミック結合し `upsert` すること。
 - **Slim Fetching**: ノート一覧等は本文を除いた `NoteMetadata` 型で軽量フェッチし、詳細・編集時に完全な `Note` 型へハイドレーションすること。
+  - Basecamp `/notes` の一覧取得は全件メタ丸抱えを禁止し、ドメイン・ページ集計（`RETURNS json` で `max_rows = 1000` 回避）とコンテキスト別ページング（`left(content, 200)` ＋ `is_truncated`）の 3 本 RPC 構成を維持すること。
+  - 新設する `SECURITY DEFINER` RPC には必ず `auth.uid() = p_user_id` 検証、`SET search_path TO 'public'`、`REVOKE ALL ... FROM PUBLIC` および `GRANT EXECUTE ... TO authenticated, service_role` を付与すること。
 
 ## 2. データ操作のベストプラクティス
 - **Fractional Indexing**: 順序管理（`sort_order`）は double precision を用いた Fractional Indexing を標準とし、単一レコードの `update` のみで完結させること（配列の一括更新禁止）。

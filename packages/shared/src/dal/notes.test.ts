@@ -5,8 +5,12 @@ import {
 	fetchExtensionFavoriteMetadatas,
 	fetchExtensionInboxMetadatas,
 	fetchExtensionNoteMetadatas,
+	fetchNoteById,
 	fetchNoteContents,
+	fetchNoteDomainPages,
+	fetchNoteDomainSummaries,
 	fetchNoteMetadatas,
+	fetchNotesListSlim,
 	getMatchingNoteCount,
 	restoreNoteEntity,
 	searchNotesAndDrafts,
@@ -20,7 +24,7 @@ import {
 type AnyClient = any;
 
 describe("Shared DAL: notes", () => {
-	it("fetchNoteMetadatasが正しいクエリチェーンを構築してデータを返すこと", async () => {
+	it("fetchNoteMetadatasがレビューノートを除外した正しいクエリチェーンを構築してデータを返すこと", async () => {
 		const mockData = [{ id: "note-1", url_pattern: "example.com" }];
 
 		// Supabaseクライアントのメソッドチェーンを正確にモック化
@@ -29,8 +33,10 @@ describe("Shared DAL: notes", () => {
 			.mockResolvedValue({ data: mockData, error: null });
 		const mockOrder2 = vi.fn().mockReturnValue({ order: mockOrder3 });
 		const mockOrder1 = vi.fn().mockReturnValue({ order: mockOrder2 });
-		const mockIs = vi.fn().mockReturnValue({ order: mockOrder1 });
-		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
+		const mockIsDraftId = vi.fn().mockReturnValue({ order: mockOrder1 });
+		const mockNeqScope = vi.fn().mockReturnValue({ is: mockIsDraftId });
+		const mockIsDeleted = vi.fn().mockReturnValue({ neq: mockNeqScope });
+		const mockEq = vi.fn().mockReturnValue({ is: mockIsDeleted });
 		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
 		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
 		const supabase: AnyClient = { from: mockFrom };
@@ -40,8 +46,30 @@ describe("Shared DAL: notes", () => {
 		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
 		expect(mockSelect).toHaveBeenCalled();
 		expect(mockEq).toHaveBeenCalledWith("user_id", "user-123");
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockIsDeleted).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockNeqScope).toHaveBeenCalledWith("scope", "draft");
+		expect(mockIsDraftId).toHaveBeenCalledWith("draft_id", null);
 		expect(res).toEqual(mockData);
+	});
+
+	it("fetchNoteByIdがdeleted_at IS NULL条件付きで単一ノートを取得すること", async () => {
+		const mockNote = { id: "note-1", content: "Full note body" };
+		const mockMaybeSingle = vi
+			.fn()
+			.mockResolvedValue({ data: mockNote, error: null });
+		const mockIs = vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle });
+		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
+		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
+		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
+		const supabase: AnyClient = { from: mockFrom };
+
+		const res = await fetchNoteById(supabase, "note-1");
+
+		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
+		expect(mockSelect).toHaveBeenCalledWith("*");
+		expect(mockEq).toHaveBeenCalledWith("id", "note-1");
+		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
+		expect(res).toEqual(mockNote);
 	});
 
 	it("fetchNoteContentsが空配列の時はAPIを叩かずに早期リターンすること", async () => {
@@ -217,6 +245,96 @@ describe("Shared DAL: notes", () => {
 			{ id: "n-1", content: "updated" },
 		]);
 		expect(res).toEqual([{ id: "n-1" }]);
+	});
+
+	it("fetchNoteDomainSummaries が get_notes_domain_summaries RPC を呼び出して返すこと", async () => {
+		const mockSummary = [
+			{ domain: "example.com", unresolved_count: 3, total_count: 5 },
+		];
+		const mockRpc = vi
+			.fn()
+			.mockResolvedValue({ data: mockSummary, error: null });
+		const supabase: AnyClient = { rpc: mockRpc };
+
+		const res = await fetchNoteDomainSummaries(supabase, "user-1");
+
+		expect(mockRpc).toHaveBeenCalledWith("get_notes_domain_summaries", {
+			p_user_id: "user-1",
+		});
+		expect(res).toEqual(mockSummary);
+	});
+
+	it("fetchNoteDomainPages が get_notes_domain_pages RPC を呼び出して返すこと", async () => {
+		const mockPages = {
+			all_unresolved_count: 4,
+			domain_unresolved_count: 1,
+			pages: [{ url_pattern: "example.com/docs", unresolved_count: 3 }],
+		};
+		const mockRpc = vi.fn().mockResolvedValue({ data: mockPages, error: null });
+		const supabase: AnyClient = { rpc: mockRpc };
+
+		const res = await fetchNoteDomainPages(supabase, "user-1", "example.com");
+
+		expect(mockRpc).toHaveBeenCalledWith("get_notes_domain_pages", {
+			p_user_id: "user-1",
+			p_domain: "example.com",
+		});
+		expect(res).toEqual(mockPages);
+	});
+
+	it("fetchNotesListSlim がページング・フィルタ引数付きで get_notes_list_slim RPC を呼び出すこと", async () => {
+		const mockPage = {
+			total_count: 60,
+			has_more: true,
+			items: [{ id: "n-1", content: "snippet", is_truncated: true }],
+		};
+		const mockRpc = vi.fn().mockResolvedValue({ data: mockPage, error: null });
+		const supabase: AnyClient = { rpc: mockRpc };
+
+		const res = await fetchNotesListSlim(supabase, {
+			userId: "user-1",
+			scopeType: "inbox",
+			noteType: "idea",
+			includeResolved: true,
+			search: "  react  ",
+			limit: 50,
+			offset: 0,
+		});
+
+		expect(mockRpc).toHaveBeenCalledWith("get_notes_list_slim", {
+			p_user_id: "user-1",
+			p_scope_type: "inbox",
+			p_domain: null,
+			p_exact: null,
+			p_note_type: "idea",
+			p_include_resolved: true,
+			p_search: "react",
+			p_limit: 50,
+			p_offset: 0,
+		});
+		expect(res).toEqual(mockPage);
+	});
+
+	it("fetchNoteContents が 250 件の ID を 100件・100件・50件の 3 チャンクへ分割して結合すること", async () => {
+		const ids = Array.from({ length: 250 }, (_, i) => `note-${i + 1}`);
+		const mockIn = vi.fn().mockImplementation((_col: string, chunk: string[]) =>
+			Promise.resolve({
+				data: chunk.map((id) => ({ id, content: `body-${id}` })),
+				error: null,
+			}),
+		);
+		const mockSelect = vi.fn().mockReturnValue({ in: mockIn });
+		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
+		const supabase: AnyClient = { from: mockFrom };
+
+		const res = await fetchNoteContents(supabase, ids);
+
+		expect(mockIn).toHaveBeenCalledTimes(3);
+		expect(mockIn.mock.calls[0]?.[1]).toHaveLength(100);
+		expect(mockIn.mock.calls[1]?.[1]).toHaveLength(100);
+		expect(mockIn.mock.calls[2]?.[1]).toHaveLength(50);
+		expect(res).toHaveLength(250);
+		expect(res[249]).toEqual({ id: "note-250", content: "body-note-250" });
 	});
 });
 

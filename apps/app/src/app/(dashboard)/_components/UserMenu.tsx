@@ -13,7 +13,7 @@ import {
 	User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CustomLink as Link } from "@/components/ui/custom-link";
@@ -47,7 +47,12 @@ export function UserMenu({
 	const currentLang = i18n.language.startsWith("ja") ? "ja" : "en";
 	const router = useRouter();
 	const queryClient = useQueryClient();
+	const [isMounted, setIsMounted] = useState(false);
 	const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+	useEffect(() => {
+		setIsMounted(true);
+	}, []);
 	const { aiUsageCount, plan, setUserData, openPaywall } = useUserStore();
 	const { data: user } = useAuthUser();
 	useUserProfile();
@@ -62,7 +67,7 @@ export function UserMenu({
 		router.refresh();
 	};
 
-	if (!user) return null;
+	if (!isMounted || !user) return null;
 
 	const { AI_LIMIT, NOTES_LIMIT, DRAFTS_LIMIT } = SHARED_LIMITS;
 	const notesCount = storageCounts?.notesCount ?? 0;

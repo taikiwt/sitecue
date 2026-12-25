@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { Diary } from "@sitecue/shared";
 import { getSafeUrl } from "@sitecue/shared";
 import { GripVertical, MapPin, Pin } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CustomLink as Link } from "@/components/ui/custom-link";
 import { NoteStatusBadge } from "@/components/ui/note-status-badge";
@@ -16,9 +16,8 @@ import type { Draft, Note } from "../types";
 interface NoteItemProps {
 	item: Note | Draft | Diary;
 	currentExact: string | null;
-	selectedNoteId: string | null;
-	selectedDraftId: string | null;
-	searchParams: URLSearchParams;
+	isActive: boolean;
+	baseQueryString: string;
 	isSortable?: boolean;
 	dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
 	selectable?: boolean;
@@ -32,9 +31,8 @@ interface NoteItemProps {
 function NoteItemComponent({
 	item,
 	currentExact,
-	selectedNoteId,
-	selectedDraftId,
-	searchParams,
+	isActive,
+	baseQueryString,
 	isSortable = false,
 	dragHandleProps = {},
 	selectable = false,
@@ -59,11 +57,7 @@ function NoteItemComponent({
 	if (isDiary) {
 		const diary = item as Diary;
 		const dayLabel = formatDiaryDayLabel(diary.date, i18n.language);
-		const isActive =
-			searchParams.get("date") === diary.date &&
-			searchParams.get("view") === "diaries";
-
-		const params = new URLSearchParams(searchParams.toString());
+		const params = new URLSearchParams(baseQueryString);
 		params.set("view", "diaries");
 		params.set("date", diary.date);
 		params.delete("noteId");
@@ -108,17 +102,16 @@ function NoteItemComponent({
 	const isNote = "note_type" in item;
 	const isResolved = isNote && item.is_resolved;
 	const isPinned = isNote && !!item.is_pinned;
-	const isActive = isNote
-		? selectedNoteId === item.id
-		: selectedDraftId === item.id;
 
-	const params = new URLSearchParams(searchParams.toString());
+	const params = new URLSearchParams(baseQueryString);
 	if (isNote) {
 		params.set("noteId", item.id);
 		params.delete("draftId");
+		params.delete("date");
 	} else {
 		params.set("draftId", item.id);
 		params.delete("noteId");
+		params.delete("date");
 	}
 
 	const handleTodoToggleClick = (e: React.MouseEvent) => {
@@ -262,9 +255,8 @@ interface SortableNoteItemProps {
 	item: Note | Draft;
 	currentView: string | null;
 	currentExact: string | null;
-	selectedNoteId: string | null;
-	selectedDraftId: string | null;
-	searchParams: URLSearchParams;
+	isActive: boolean;
+	baseQueryString: string;
 	isSearchActive: boolean;
 	selectable?: boolean;
 	isSelected?: boolean;
@@ -279,9 +271,8 @@ function SortableNoteItemComponent({
 	currentView,
 	isSearchActive,
 	currentExact,
-	selectedNoteId,
-	selectedDraftId,
-	searchParams,
+	isActive,
+	baseQueryString,
 	selectable,
 	isSelected,
 	onSelectChange,
@@ -303,6 +294,11 @@ function SortableNoteItemComponent({
 		disabled: isSortDisabled,
 	});
 
+	const dragHandleProps = useMemo(
+		() => ({ ...attributes, ...listeners }),
+		[attributes, listeners],
+	);
+
 	const style = {
 		transform: CSS.Translate.toString(transform),
 		transition,
@@ -315,13 +311,12 @@ function SortableNoteItemComponent({
 			<NoteItem
 				item={item}
 				currentExact={currentExact}
-				selectedNoteId={selectedNoteId}
-				selectedDraftId={selectedDraftId}
-				searchParams={searchParams}
+				isActive={isActive}
+				baseQueryString={baseQueryString}
 				isSortable={
 					currentView !== "drafts" && currentExact !== "all" && !isSearchActive
 				}
-				dragHandleProps={{ ...attributes, ...listeners }}
+				dragHandleProps={dragHandleProps}
 				selectable={selectable}
 				isSelected={isSelected}
 				onSelectChange={onSelectChange}

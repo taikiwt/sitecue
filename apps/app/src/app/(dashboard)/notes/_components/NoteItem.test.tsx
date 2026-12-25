@@ -29,9 +29,8 @@ describe("NoteItem", () => {
 				item={mockNote}
 				onTodoToggle={mockResolve}
 				currentExact={null}
-				selectedNoteId={null}
-				selectedDraftId={null}
-				searchParams={new URLSearchParams()}
+				isActive={false}
+				baseQueryString=""
 			/>,
 		);
 
@@ -41,9 +40,10 @@ describe("NoteItem", () => {
 
 		// 1. Check if classes are applied immediately
 		const container = screen.getByTestId("note-item");
-		expect(container.className).toContain("opacity-50");
-		expect(container.className).toContain("line-through");
+		expect(container.className).toContain("opacity-0");
+		expect(container.className).toContain("scale-95");
 		expect(container.className).toContain("pointer-events-none");
+		expect(screen.getByText("Test Note").className).toContain("line-through");
 
 		// 2. onTodoToggle should NOT have been called yet
 		expect(mockResolve).not.toHaveBeenCalled();
@@ -74,9 +74,8 @@ describe("NoteItem", () => {
 				item={mockNote}
 				onTodoToggle={mockResolve}
 				currentExact={null}
-				selectedNoteId={null}
-				selectedDraftId={null}
-				searchParams={new URLSearchParams()}
+				isActive={false}
+				baseQueryString=""
 			/>,
 		);
 
@@ -105,9 +104,8 @@ describe("NoteItem", () => {
 				item={mockNote}
 				onPinToggle={mockPinToggle}
 				currentExact={null}
-				selectedNoteId={null}
-				selectedDraftId={null}
-				searchParams={new URLSearchParams()}
+				isActive={false}
+				baseQueryString=""
 			/>,
 		);
 
@@ -139,9 +137,8 @@ describe("NoteItem", () => {
 			<NoteItem
 				item={mockNote}
 				currentExact={null}
-				selectedNoteId={null}
-				selectedDraftId={null}
-				searchParams={new URLSearchParams()}
+				isActive={false}
+				baseQueryString=""
 			/>,
 		);
 
@@ -165,12 +162,37 @@ describe("NoteItem", () => {
 				item={mockNote}
 				isSortable={false}
 				currentExact="all"
-				selectedNoteId={null}
-				selectedDraftId={null}
-				searchParams={new URLSearchParams()}
+				isActive={false}
+				baseQueryString=""
 			/>,
 		);
 
 		expect(screen.queryByLabelText("Drag to reorder")).not.toBeInTheDocument();
+	});
+
+	it("isActive と baseQueryString に基づいて詳細リンクとアクティブスタイルを描画すること", () => {
+		const mockNote = {
+			id: "note-99",
+			content: "Active Note",
+			is_pinned: false,
+			is_resolved: false,
+			note_type: "info",
+			created_at: new Date().toISOString(),
+			scope: "inbox",
+		} as Note;
+
+		render(
+			<NoteItem
+				item={mockNote}
+				currentExact={null}
+				isActive={true}
+				baseQueryString="view=inbox"
+			/>,
+		);
+
+		const container = screen.getByTestId("note-item");
+		expect(container.className).toContain("bg-base-surface");
+		const link = screen.getByRole("link", { name: "View details" });
+		expect(link).toHaveAttribute("href", "/notes?view=inbox&noteId=note-99");
 	});
 });

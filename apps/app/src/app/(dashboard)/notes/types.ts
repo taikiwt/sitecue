@@ -1,6 +1,24 @@
-import type { Draft, Note } from "@sitecue/shared";
+import type {
+	Draft,
+	Note,
+	NoteDomainPageItem,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
+	NotesListPageResult,
+	NotesListScopeType,
+	SlimNote,
+} from "@sitecue/shared";
 
-export type { Draft, Note };
+export type {
+	Draft,
+	Note,
+	NoteDomainPageItem,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
+	NotesListPageResult,
+	NotesListScopeType,
+	SlimNote,
+};
 export interface DomainGroup {
 	domainNotes: Note[]; // scope === 'domain' のノート
 	pages: {

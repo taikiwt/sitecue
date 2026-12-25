@@ -3,14 +3,18 @@ import type {
 	DashboardDomainActivity,
 	Draft,
 	Note,
+	NoteDomainPagesResult,
+	NoteDomainSummary,
 	NoteMetadata,
+	NotesListPageResult,
+	NotesListScopeType,
 } from "../types/app";
 import { type CreateNoteInput, resolveNotePayload } from "../utils/notes";
 import { extractTags } from "../utils/tags";
 import { normalizeUrl } from "../utils/url";
 
 /**
- * ノート一覧のメタデータを取得する (Slim Fetching)
+ * ノート一覧のメタデータを取得する (Slim Fetching / レビューノート除外)
  */
 export async function fetchNoteMetadatas(
 	supabase: SupabaseClient,
@@ -23,12 +27,32 @@ export async function fetchNoteMetadatas(
 		)
 		.eq("user_id", userId)
 		.is("deleted_at", null)
+		.neq("scope", "draft")
+		.is("draft_id", null)
 		.order("is_pinned", { ascending: false })
 		.order("sort_order", { ascending: true })
 		.order("created_at", { ascending: false });
 
 	if (error) throw error;
 	return (data as NoteMetadata[]) || [];
+}
+
+/**
+ * 指定 ID のノート全文を単一取得する（詳細表示・0ms並列ハイドレーション用）
+ */
+export async function fetchNoteById(
+	supabase: SupabaseClient,
+	id: string,
+): Promise<Note | undefined> {
+	const { data, error } = await supabase
+		.from("sitecue_notes")
+		.select("*")
+		.eq("id", id)
+		.is("deleted_at", null)
+		.maybeSingle();
+
+	if (error) throw error;
+	return (data as Note | null) ?? undefined;
 }
 
 export async function createNoteEntity(
@@ -161,21 +185,105 @@ export async function updateNoteEntity(
 	return data as Note;
 }
 
+export interface FetchNotesListSlimParams {
+	userId: string;
+	scopeType: NotesListScopeType;
+	domain?: string | null;
+	exact?: string | null;
+	noteType?: Note["note_type"] | "all" | null;
+	includeResolved?: boolean;
+	search?: string | null;
+	limit?: number;
+	offset?: number;
+}
+
 /**
- * ノート本文をまとめて取得する (Hydration用)
+ * ドメイン一覧と未解決件数を集計取得する（1行JSON返却で max_rows=1000 を回避）
+ */
+export async function fetchNoteDomainSummaries(
+	supabase: SupabaseClient,
+	userId: string,
+): Promise<NoteDomainSummary[]> {
+	const { data, error } = await supabase.rpc("get_notes_domain_summaries", {
+		p_user_id: userId,
+	});
+	if (error) throw error;
+	return (data as NoteDomainSummary[] | null) ?? [];
+}
+
+/**
+ * 指定ドメイン配下のページ一覧と未解決件数を集計取得する（1行JSON返却で max_rows=1000 を回避）
+ */
+export async function fetchNoteDomainPages(
+	supabase: SupabaseClient,
+	userId: string,
+	domain: string,
+): Promise<NoteDomainPagesResult> {
+	const { data, error } = await supabase.rpc("get_notes_domain_pages", {
+		p_user_id: userId,
+		p_domain: domain,
+	});
+	if (error) throw error;
+	const payload = data as Partial<NoteDomainPagesResult> | null;
+	return {
+		all_unresolved_count: payload?.all_unresolved_count ?? 0,
+		domain_unresolved_count: payload?.domain_unresolved_count ?? 0,
+		pages: payload?.pages ?? [],
+	};
+}
+
+/**
+ * コンテキスト別のスリムノート一覧をページング取得する（200文字スニペット＋is_truncated）
+ */
+export async function fetchNotesListSlim(
+	supabase: SupabaseClient,
+	params: FetchNotesListSlimParams,
+): Promise<NotesListPageResult> {
+	const { data, error } = await supabase.rpc("get_notes_list_slim", {
+		p_user_id: params.userId,
+		p_scope_type: params.scopeType,
+		p_domain: params.domain ?? null,
+		p_exact: params.exact ?? null,
+		p_note_type:
+			params.noteType && params.noteType !== "all" ? params.noteType : null,
+		p_include_resolved: params.includeResolved ?? false,
+		p_search: params.search?.trim() ? params.search.trim() : null,
+		p_limit: params.limit ?? 50,
+		p_offset: params.offset ?? 0,
+	});
+	if (error) throw error;
+	const payload = data as Partial<NotesListPageResult> | null;
+	return {
+		total_count: payload?.total_count ?? 0,
+		has_more: payload?.has_more ?? false,
+		items: payload?.items ?? [],
+	};
+}
+
+const NOTE_CONTENTS_CHUNK_SIZE = 100;
+
+/**
+ * ノート本文をまとめて取得する (100件チャンク分割で URL 長制限および max_rows=1000 を回避)
  */
 export async function fetchNoteContents(
 	supabase: SupabaseClient,
 	ids: string[],
 ): Promise<{ id: string; content: string }[]> {
-	if (ids.length === 0) return [];
-	const { data, error } = await supabase
-		.from("sitecue_notes")
-		.select("id, content")
-		.in("id", ids);
-
-	if (error) throw error;
-	return data || [];
+	const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+	if (uniqueIds.length === 0) return [];
+	const results: { id: string; content: string }[] = [];
+	for (let i = 0; i < uniqueIds.length; i += NOTE_CONTENTS_CHUNK_SIZE) {
+		const chunk = uniqueIds.slice(i, i + NOTE_CONTENTS_CHUNK_SIZE);
+		const { data, error } = await supabase
+			.from("sitecue_notes")
+			.select("id, content")
+			.in("id", chunk);
+		if (error) throw error;
+		if (data) {
+			results.push(...data);
+		}
+	}
+	return results;
 }
 
 /**

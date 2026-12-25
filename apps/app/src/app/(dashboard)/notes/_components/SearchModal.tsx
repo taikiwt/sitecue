@@ -23,7 +23,9 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 	const [inputValue, setInputValue] = useState("");
 	const [searchQuery, setSearchQuery] = useState("");
 	const { data = { notes: [], drafts: [] }, isLoading: isNotesLoading } =
-		useSearchNotes(searchQuery);
+		useSearchNotes(searchQuery, undefined, {
+			enabled: isOpen && Boolean(searchQuery.trim()),
+		});
 	const { data: searchedDiaries = [], isLoading: isDiariesLoading } =
 		useSearchDiaries(searchQuery, { enabled: isOpen });
 	const isLoading = isNotesLoading || isDiariesLoading;
