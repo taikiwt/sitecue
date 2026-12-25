@@ -20,6 +20,7 @@ import {
 	normalizeUrlForGrouping,
 	permanentlyDeleteNoteEntity,
 	restoreNoteEntity,
+	SHARED_LIMITS,
 	type SlimNote,
 	searchNotesAndDrafts,
 	softDeleteNoteEntity,
@@ -49,7 +50,7 @@ import { createClient } from "@/utils/supabase/client";
 export const NOTES_QUERY_KEY = ["notes"];
 export const TRASH_NOTES_QUERY_KEY = ["trash-notes"];
 export const NOTES_LIST_PAGE_SIZE = 50;
-export const BULK_COPY_MAX_NOTES = 100;
+export const BULK_COPY_MAX_NOTES = SHARED_LIMITS.BULK_COPY_MAX;
 const SLIM_NOTE_CONTENT_LIMIT = 200;
 
 export interface NotesListQueryParams {

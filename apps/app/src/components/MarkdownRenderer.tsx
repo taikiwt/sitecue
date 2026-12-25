@@ -1,5 +1,6 @@
 "use client";
 
+import { preserveBlankLines } from "@sitecue/shared";
 import { ExternalLink, WrapText } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -108,23 +109,6 @@ function CodeBlockNode({
 			</pre>
 		</div>
 	);
-}
-
-function preserveBlankLines(markdown: string): string {
-	if (!markdown) return markdown;
-	const normalized = markdown.replace(/\r\n/g, "\n");
-	// フェンスドコードブロック（``` または ~~~）を分割して保護
-	const parts = normalized.split(/(^```[\s\S]*?^```|^~~~[\s\S]*?^~~~)/gm);
-	return parts
-		.map((part, index) => {
-			// キャプチャグループ（奇数インデックス）はコードブロックなのでそのまま返す
-			if (index % 2 === 1) return part;
-			return part.replace(/\n{3,}/g, (match) => {
-				const extraBlankLines = match.length - 2;
-				return `\n\n${Array(extraBlankLines).fill("\u00A0").join("\n\n")}\n\n`;
-			});
-		})
-		.join("");
 }
 
 function escapeRegExp(value: string): string {

@@ -1,5 +1,7 @@
 import type {
+	SitecueDomainSettingBase,
 	SitecueDraftBase,
+	SitecueLinkBase,
 	SitecueNoteBase,
 	SitecuePinnedSiteBase,
 	SitecueTemplateBase,
@@ -30,6 +32,11 @@ export type Draft = SitecueDraftBase & {
 };
 export type Template = SitecueTemplateBase;
 export type PinnedSite = SitecuePinnedSiteBase;
+export type DomainSetting = SitecueDomainSettingBase;
+export type QuickLinkType = "related" | "env";
+export interface QuickLink extends Omit<SitecueLinkBase, "type"> {
+	type: QuickLinkType;
+}
 
 export interface DashboardSnippetNote {
 	id: string;

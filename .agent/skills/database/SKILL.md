@@ -14,6 +14,7 @@ description: Supabase、RLS、マイグレーション、およびデータ操�
 - **Slim Fetching**: ノート一覧等は本文を除いた `NoteMetadata` 型で軽量フェッチし、詳細・編集時に完全な `Note` 型へハイドレーションすること。
   - Basecamp `/notes` の一覧取得は全件メタ丸抱えを禁止し、ドメイン・ページ集計（`RETURNS json` で `max_rows = 1000` 回避）とコンテキスト別ページング（`left(content, 200)` ＋ `is_truncated`）の 3 本 RPC 構成を維持すること。
   - 新設する `SECURITY DEFINER` RPC には必ず `auth.uid() = p_user_id` 検証、`SET search_path TO 'public'`、`REVOKE ALL ... FROM PUBLIC` および `GRANT EXECUTE ... TO authenticated, service_role` を付与すること。
+  - **拡張機能向け RPC 設計規約:** 拡張機能のスコープ別メタデータ取得（`get_extension_note_metadatas`）およびドメイン別リンク取得（`get_quick_links_for_domain`）は `RETURNS json`（`max_rows = 1000` 回避）の `SECURITY DEFINER` RPC で実装し、`SET search_path TO 'public'`・`auth.uid()` 検証・`REVOKE ALL ... FROM PUBLIC, anon;`・`GRANT EXECUTE ... TO authenticated, service_role;` およびノート系は `deleted_at IS NULL AND scope <> 'draft' AND draft_id IS NULL` を必須とすること。
 
 ## 2. データ操作のベストプラクティス
 - **Fractional Indexing**: 順序管理（`sort_order`）は double precision を用いた Fractional Indexing を標準とし、単一レコードの `update` のみで完結させること（配列の一括更新禁止）。
@@ -21,7 +22,9 @@ description: Supabase、RLS、マイグレーション、およびデータ操�
 - **楽観的UIの採番対称性**: 新規作成時の仮 `sort_order` は、DB側の採番（最上部挿入なら `Math.min(...) - 1.0`）と完全に一致させ、ワープ現象を物理排除すること。
 
 ## 3. マイグレーション ＆ セキュリティ (RLS)
-- **マイグレーション手順**: ローカルで変更テスト後、`supabase/migrations` にSQLを作成し、`supabase db dump --local > supabase/schema.sql` でスキーマを最新化すること。
+- **マイグレーション手順と命名規約**:
+  - マイグレーションファイルを手動のファイル名（`YYYYMMDD000000_...` 等のダミー時刻）で直接新規作成してはならない。必ず `bun x supabase migration new <snake_case_name>` を実行し、実行時点の UTC タイムスタンプ（`YYYYMMDDHHMMSS_<name>.sql`）を自動採番させてから SQL を記述すること。
+  - ローカルで変更テスト後、`bun x supabase gen types typescript --local > packages/shared/src/types/supabase.ts` および `bun x supabase db dump --local > supabase/schema.sql` を実行して型とスキーマを最新化すること。
 - **RLS (Row Level Security)**: 全テーブルで RLS を有効化し、`auth.uid() = user_id` によるアクセスポリシーを必須とすること。
 - **PostgREST インジェクション対策**: `.or('column.eq."${val}"')` などの文字列連結クエリはパースエラーや脆弱性の原因となるため禁止。複雑な OR 条件は DB 側に RPC を作成してパラメータ渡しすること。
 - **PostgrestError の型判定**: `catch (err: unknown)` 内では `typeof err === 'object' && err !== null && 'message' in err` のプロパティチェックでメッセージを取得すること（`instanceof Error` 単体判定は不可）。

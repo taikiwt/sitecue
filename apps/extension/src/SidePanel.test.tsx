@@ -1,5 +1,11 @@
 import type { Session } from "@supabase/supabase-js";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SidePanel from "./SidePanel";
 
@@ -125,6 +131,7 @@ vi.mock("./hooks/useNotes", () => ({
 		notes: mockNotes,
 		loading: false,
 		isInboxLoading: false,
+		hydrateNotesByIds: vi.fn().mockResolvedValue(new Map()),
 		addNote: vi.fn(),
 		updateNote: vi.fn(),
 		deleteNote: vi.fn(),
@@ -167,6 +174,7 @@ describe("SidePanel Component", () => {
 		fireEvent.click(screen.getByTitle("Toggle filters and search"));
 		const searchInput = screen.getByPlaceholderText("Search...");
 		fireEvent.change(searchInput, { target: { value: "Exact" } });
+		fireEvent.keyDown(searchInput, { key: "Enter" });
 
 		// Exact Note だけが表示されるはず
 		expect(screen.getByText("Exact Note")).toBeInTheDocument();
@@ -254,6 +262,7 @@ describe("SidePanel Component", () => {
 				notes: updatedNotes,
 				loading: false,
 				isInboxLoading: false,
+				hydrateNotesByIds: vi.fn().mockResolvedValue(new Map()),
 				addNote: vi.fn(),
 				updateNote: vi.fn(),
 				deleteNote: vi.fn(),
@@ -295,7 +304,67 @@ describe("SidePanel Component", () => {
 		fireEvent.click(copyTextButton);
 
 		// デフォルトで表示されている Exact Note のコンテンツがコピーされること
-		expect(writeTextMock).toHaveBeenCalledWith("Exact Note");
+		await waitFor(() => {
+			expect(writeTextMock).toHaveBeenCalledWith("Exact Note");
+		});
+	});
+
+	it("コピー対象が101件のとき上限案内が表示されCopy as Text / Copy as JSONがdisabledになること", async () => {
+		const { useNotes } = await import("./hooks/useNotes");
+		const mockUseNotes = vi.mocked(useNotes);
+		const manyNotes = Array.from({ length: 101 }, (_, i) => ({
+			id: `many-${i + 1}`,
+			content: `Note ${i + 1}`,
+			note_type: "info",
+			scope: "exact",
+			url_pattern: "example.com/page",
+			is_resolved: false,
+			is_pinned: false,
+			is_favorite: false,
+			sort_order: i + 1,
+			created_at: new Date().toISOString(),
+		}));
+
+		mockUseNotes.mockReturnValue({
+			notes: manyNotes,
+			loading: false,
+			isInboxLoading: false,
+			hydrateNotesByIds: vi.fn().mockResolvedValue(new Map()),
+			addNote: vi.fn(),
+			updateNote: vi.fn(),
+			deleteNote: vi.fn(),
+			toggleResolved: vi.fn(),
+			toggleFavorite: vi.fn(),
+			togglePinned: vi.fn(),
+			updateNoteOrder: vi.fn(),
+			toggleNoteExpansion: vi.fn(),
+		} as unknown as ReturnType<typeof useNotes>);
+
+		render(<SidePanel />);
+
+		fireEvent.click(screen.getByLabelText("Open copy options menu"));
+
+		expect(
+			screen.getByText(/Bulk copy is limited to 100 notes \(currently 101\)/i),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Copy as Text" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Copy as JSON" })).toBeDisabled();
+
+		// 後続テストのためモックを元に戻す
+		mockUseNotes.mockReturnValue({
+			notes: mockNotes,
+			loading: false,
+			isInboxLoading: false,
+			hydrateNotesByIds: vi.fn().mockResolvedValue(new Map()),
+			addNote: vi.fn(),
+			updateNote: vi.fn(),
+			deleteNote: vi.fn(),
+			toggleResolved: vi.fn(),
+			toggleFavorite: vi.fn(),
+			togglePinned: vi.fn(),
+			updateNoteOrder: vi.fn(),
+			toggleNoteExpansion: vi.fn(),
+		} as unknown as ReturnType<typeof useNotes>);
 	});
 
 	it("ダイアリーアイコンクリックによるドロワー展開、およびURL変更時もドロワーが維持されるライフサイクルの検証", async () => {
@@ -568,6 +637,7 @@ describe("SidePanel - Filter Reset & Help Modal", () => {
 		fireEvent.click(screen.getByTitle("Toggle filters and search"));
 		const searchInput = screen.getByPlaceholderText("Search...");
 		fireEvent.change(searchInput, { target: { value: "Exact" } });
+		fireEvent.keyDown(searchInput, { key: "Enter" });
 
 		// リセットボタンが出現する
 		const resetBtn = screen.getByTitle("Reset all filters");

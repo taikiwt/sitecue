@@ -40,7 +40,6 @@ import { useUserStats } from "./hooks/useUserStats";
 
 export type MaximizedPane = "none" | "quick" | "notes";
 
-const MAX_FREE_NOTES = 500;
 const SKELETON_HOLD_MS = 300;
 const queryClient = new QueryClient({
 	defaultOptions: {
@@ -106,12 +105,10 @@ function NotesUI({
 	const session =
 		authStatus.mode === "authenticated" ? authStatus.session : null;
 	const { currentFullUrl, url, title } = useCurrentTab();
-	const { userPlan: dbUserPlan, userStatsLoading: dbUserStatsLoading } =
-		useUserStats(session);
+	const { userPlan, totalNoteCount, setTotalNoteCount, userStatsLoading } =
+		useUserStats(authStatus);
 
 	const isGuest = authStatus.mode === "guest";
-	const userPlan = isGuest ? "guest" : dbUserPlan;
-	const userStatsLoading = isGuest ? false : dbUserStatsLoading;
 
 	// 1. URLロック管理ステートの追加
 	const [isLocked, setIsLocked] = useState(false);
@@ -254,11 +251,13 @@ function NotesUI({
 			const now = new Date();
 			const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 			if (authStatus.mode === "guest") {
+				const trimmedText = text.trim();
+				if (!trimmedText) throw new Error("Content cannot be empty");
 				const existing = localStorage.getItem(`diary-${todayStr}`) || "";
-				const timestamp = `[${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}]`;
+				const timestamp = `[${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}]\n`;
 				const newContent = existing
-					? `${existing}\n\n${timestamp} ${text}`
-					: `${timestamp} ${text}`;
+					? `${existing}\n\n${timestamp}${trimmedText}`
+					: `${timestamp}${trimmedText}`;
 				localStorage.setItem(`diary-${todayStr}`, newContent);
 				return { content: newContent };
 			}
@@ -520,6 +519,7 @@ function NotesUI({
 		notes,
 		loading,
 		isInboxLoading,
+		hydrateNotesByIds,
 		addNote: originalAddNote,
 		updateNote,
 		deleteNote,
@@ -531,8 +531,9 @@ function NotesUI({
 	} = useNotes(
 		authStatus,
 		effectiveTabInfo.currentFullUrl,
-		() => {},
+		setTotalNoteCount,
 		viewScope,
+		totalNoteCount,
 	);
 
 	// 🔍 フィルタリングロジックの集約 (SSOT) を useMemo で要塞化
@@ -601,6 +602,7 @@ function NotesUI({
 	// 📋 一括コピー用のステートとロジック
 	const [isCopied, setIsCopied] = useState(false);
 	const [isCopyMenuOpen, setIsCopyMenuOpen] = useState(false);
+	const [isCopyingBulk, setIsCopyingBulk] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
 	const copyToClipboard = async (text: string) => {
 		try {
@@ -697,7 +699,40 @@ function NotesUI({
 		[updateNoteOrder],
 	);
 
-	const totalNoteCount = notes.filter((n) => n.scope !== "inbox").length;
+	const handleVisibleNoteIdsChange = useCallback(
+		(ids: string[]) => {
+			void hydrateNotesByIds(ids);
+		},
+		[hydrateNotesByIds],
+	);
+
+	// 検索確定時・検索中のスコープ切替時に未取得本文を補完
+	useEffect(() => {
+		const trimmed = searchQuery.trim();
+		if (!trimmed) return;
+		const candidateIds = notes
+			.filter((n) => {
+				if (n.content !== undefined) return false;
+				if (n.is_favorite) return isFavoritesOpen;
+				if (viewScope === "inbox") return n.scope === "inbox";
+				if (viewScope === "domain") {
+					return n.scope === "domain" && n.url_pattern === scopeUrls.domain;
+				}
+				return n.scope === "exact" && n.url_pattern === scopeUrls.exact;
+			})
+			.map((n) => n.id);
+		if (candidateIds.length > 0) {
+			void hydrateNotesByIds(candidateIds);
+		}
+	}, [
+		searchQuery,
+		notes,
+		isFavoritesOpen,
+		viewScope,
+		scopeUrls.domain,
+		scopeUrls.exact,
+		hydrateNotesByIds,
+	]);
 
 	// スクロールバック付きのラッパー関数
 	const handleAddNote = async (
@@ -809,19 +844,52 @@ function NotesUI({
 			: finalFilteredNotes.filter((n) => !n.is_favorite);
 	}, [finalFilteredNotes, isFavoritesOpen]);
 
+	const isBulkCopyOverLimit =
+		copyTargetNotes.length > SHARED_LIMITS.BULK_COPY_MAX;
+	const isBulkCopyDisabled =
+		copyTargetNotes.length === 0 || isBulkCopyOverLimit || isCopyingBulk;
+
+	const resolveCopyTargetNotes = async () => {
+		const missingIds = copyTargetNotes
+			.filter((n) => n.content === undefined)
+			.map((n) => n.id);
+		const fetchedMap =
+			missingIds.length > 0
+				? await hydrateNotesByIds(missingIds)
+				: new Map<string, string>();
+		return copyTargetNotes.map((n) => ({
+			...n,
+			content: fetchedMap.get(n.id) ?? n.content ?? "",
+		}));
+	};
+
 	const handleCopyText = async () => {
-		const text = copyTargetNotes.map((n) => n.content ?? "").join("\n\n");
-		await copyToClipboard(text);
-		setIsCopyMenuOpen(false);
+		if (isBulkCopyDisabled) return;
+		setIsCopyingBulk(true);
+		try {
+			const resolvedNotes = await resolveCopyTargetNotes();
+			const text = resolvedNotes.map((n) => n.content).join("\n\n");
+			await copyToClipboard(text);
+			setIsCopyMenuOpen(false);
+		} finally {
+			setIsCopyingBulk(false);
+		}
 	};
 
 	const handleCopyJson = async () => {
-		const json = copyTargetNotes.map((n) => ({
-			type: n.note_type || "info",
-			content: n.content,
-		}));
-		await copyToClipboard(JSON.stringify(json, null, 2));
-		setIsCopyMenuOpen(false);
+		if (isBulkCopyDisabled) return;
+		setIsCopyingBulk(true);
+		try {
+			const resolvedNotes = await resolveCopyTargetNotes();
+			const json = resolvedNotes.map((n) => ({
+				type: n.note_type || "info",
+				content: n.content,
+			}));
+			await copyToClipboard(JSON.stringify(json, null, 2));
+			setIsCopyMenuOpen(false);
+		} finally {
+			setIsCopyingBulk(false);
+		}
 	};
 
 	return (
@@ -859,6 +927,7 @@ function NotesUI({
 			{maximizedPane !== "notes" && (
 				<QuickPanel
 					currentDomain={effectiveDomain || null}
+					userId={authStatus.userId || "guest"}
 					onAddNote={handleAddNote}
 					onAppendDiary={handleAppendDiary}
 					userPlan={userPlan}
@@ -950,20 +1019,34 @@ function NotesUI({
 							</button>
 
 							{isCopyMenuOpen && (
-								<div className="absolute right-0 top-full mt-1 bg-base-surface border border-base-border rounded shadow-md z-40 py-1 min-w-[120px]">
+								<div className="absolute right-0 top-full mt-1 bg-base-surface border border-base-border rounded shadow-md z-40 py-1 min-w-[180px] max-w-[240px]">
+									{isBulkCopyOverLimit && (
+										<p className="px-3 py-1.5 text-[11px] text-muted-foreground leading-relaxed border-b border-base-border/60 whitespace-normal">
+											{t("sidepanel.bulkCopyLimitNotice", {
+												max: SHARED_LIMITS.BULK_COPY_MAX,
+												count: copyTargetNotes.length,
+											})}
+										</p>
+									)}
 									<button
 										type="button"
-										onClick={handleCopyText}
-										className="cursor-pointer w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-action transition-colors"
+										disabled={isBulkCopyDisabled}
+										onClick={() => void handleCopyText()}
+										className="cursor-pointer w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-action transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
 									>
-										{t("sidepanel.copyAsText")}
+										{isCopyingBulk
+											? t("sidepanel.bulkCopyPreparing")
+											: t("sidepanel.copyAsText")}
 									</button>
 									<button
 										type="button"
-										onClick={handleCopyJson}
-										className="cursor-pointer w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-action transition-colors"
+										disabled={isBulkCopyDisabled}
+										onClick={() => void handleCopyJson()}
+										className="cursor-pointer w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-action transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
 									>
-										{t("sidepanel.copyAsJson")}
+										{isCopyingBulk
+											? t("sidepanel.bulkCopyPreparing")
+											: t("sidepanel.copyAsJson")}
 									</button>
 								</div>
 							)}
@@ -979,7 +1062,7 @@ function NotesUI({
 					>
 						<div
 							ref={listContainerRef}
-							className="flex-1 min-h-0 overflow-y-auto px-3 pb-4 relative"
+							className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 pb-4 relative"
 						>
 							{isNotesLoading ? (
 								<div className="space-y-3 pt-3">
@@ -1003,6 +1086,7 @@ function NotesUI({
 									showResolved={deferredFilterState.showResolved}
 									isFavoritesOpen={isFavoritesOpen}
 									onToggleFavoritesOpen={setIsFavoritesOpen}
+									onVisibleNoteIdsChange={handleVisibleNoteIdsChange}
 								/>
 							)}
 						</div>
@@ -1027,17 +1111,23 @@ function NotesUI({
 						) : (
 							<>
 								{/* 🚨 ゲスト用 Note Limit 警告アラート（90%にあたる45件以上で露出） */}
-								{isGuest && totalNoteCount >= 45 && (
-									<div className="text-[11px] text-note-alert bg-note-alert/10 border border-note-alert/20 p-2.5 rounded-xl mb-2 text-center font-medium shadow-sm animate-in fade-in duration-200 whitespace-pre-line">
-										{t("sidepanel.guestLimitWarning", {
-											count: totalNoteCount,
-										})}
-									</div>
-								)}
+								{isGuest &&
+									totalNoteCount >=
+										SHARED_LIMITS.GUEST_NOTES_LIMIT.WARNING_THRESHOLD && (
+										<div className="text-[11px] text-note-alert bg-note-alert/10 border border-note-alert/20 p-2.5 rounded-xl mb-2 text-center font-medium shadow-sm animate-in fade-in duration-200 whitespace-pre-line">
+											{t("sidepanel.guestLimitWarning", {
+												count: totalNoteCount,
+											})}
+										</div>
+									)}
 								<NoteInput
 									userPlan={userPlan}
 									totalNoteCount={totalNoteCount}
-									maxFreeNotes={isGuest ? 50 : MAX_FREE_NOTES}
+									maxFreeNotes={
+										isGuest
+											? SHARED_LIMITS.GUEST_NOTES_LIMIT.MAX
+											: SHARED_LIMITS.NOTES_LIMIT.MAX_FREE
+									}
 									initialScope={viewScope}
 									initialType={filterType}
 									onAddNote={handleAddNote}

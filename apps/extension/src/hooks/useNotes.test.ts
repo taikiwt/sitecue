@@ -49,11 +49,9 @@ vi.mock("@sitecue/shared", async (importOriginal) => {
 	return {
 		...actual,
 		fetchExtensionNoteMetadatas: vi.fn(),
-		fetchExtensionNoteContents: vi.fn(),
 		fetchExtensionInboxMetadatas: vi.fn(),
-		fetchExtensionInboxContents: vi.fn(),
 		fetchExtensionFavoriteMetadatas: vi.fn(),
-		fetchExtensionFavoriteContents: vi.fn(),
+		fetchNoteContents: vi.fn(),
 		updateNoteEntity: vi.fn(),
 		deleteNoteEntity: vi.fn(),
 		softDeleteNoteEntity: vi.fn(),
@@ -64,12 +62,10 @@ vi.mock("@sitecue/shared", async (importOriginal) => {
 
 import {
 	createNoteEntity,
-	fetchExtensionFavoriteContents,
 	fetchExtensionFavoriteMetadatas,
-	fetchExtensionInboxContents,
 	fetchExtensionInboxMetadatas,
-	fetchExtensionNoteContents,
 	fetchExtensionNoteMetadatas,
+	fetchNoteContents,
 	type Note,
 	restoreNoteEntity,
 	softDeleteNoteEntity,
@@ -81,7 +77,11 @@ import toast from "react-hot-toast";
 import type { AuthStatus } from "./useAuth";
 import { useNotes } from "./useNotes";
 
-describe("useNotes hook (Hybrid Fetching)", () => {
+describe("useNotes hook (Progressive Hydration)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
 	const mockSession = { user: { id: "user-1" } } as unknown as Session;
 	const mockAuthStatus: AuthStatus = {
 		mode: "authenticated",
@@ -90,7 +90,7 @@ describe("useNotes hook (Hybrid Fetching)", () => {
 	};
 	const mockUrl = "https://example.com/page";
 
-	it("初回フェッチ（fetchNotes）では、contentが含まれていないこと (Slim Fetching)", async () => {
+	it("初回フェッチではcontentがundefinedであり、fetchNoteContentsが自動発火しないこと", async () => {
 		const mockSlimNotes = [
 			{
 				id: "1",
@@ -101,11 +101,10 @@ describe("useNotes hook (Hybrid Fetching)", () => {
 			},
 		];
 
-		// モックの挙動設定: 初回フェッチ
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue(
 			mockSlimNotes as unknown as Note[],
 		);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([]);
 
 		const { result } = renderHook(() =>
 			useNotes(mockAuthStatus, mockUrl, vi.fn(), "domain"),
@@ -116,9 +115,10 @@ describe("useNotes hook (Hybrid Fetching)", () => {
 		});
 
 		expect(result.current.notes[0].content).toBeUndefined();
+		expect(fetchNoteContents).not.toHaveBeenCalled();
 	});
 
-	it("fetchNotes完了後、自動的にhydrateContentが走り、contentがマージされること", async () => {
+	it("hydrateNotesByIdsを呼ぶとfetchNoteContentsが1回だけ呼ばれ本文がマージされ、再呼出時は重複フェッチされないこと", async () => {
 		const mockSlimNotes = [
 			{
 				id: "note-1",
@@ -130,28 +130,39 @@ describe("useNotes hook (Hybrid Fetching)", () => {
 		];
 		const mockHydratedData = [{ id: "note-1", content: "Hydrated Content" }];
 
-		// モックの挙動設定: SlimフェッチとHydrationフェッチ
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue(
 			mockSlimNotes as unknown as Note[],
 		);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue(mockHydratedData);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([]);
+		vi.mocked(fetchNoteContents).mockResolvedValue(mockHydratedData);
 
 		const { result } = renderHook(() =>
 			useNotes(mockAuthStatus, mockUrl, vi.fn(), "domain"),
 		);
 
-		// 最初はcontentがない
 		await waitFor(() => {
 			expect(result.current.notes.length).toBe(1);
 		});
+		expect(result.current.notes[0].content).toBeUndefined();
 
-		// 少し待つとcontentが注入される
-		await waitFor(
-			() => {
-				expect(result.current.notes[0].content).toBe("Hydrated Content");
-			},
-			{ timeout: 2000 },
-		);
+		// 1回目のハイドレーション
+		await act(async () => {
+			const res = await result.current.hydrateNotesByIds(["note-1"]);
+			expect(res.get("note-1")).toBe("Hydrated Content");
+		});
+
+		expect(fetchNoteContents).toHaveBeenCalledTimes(1);
+		expect(fetchNoteContents).toHaveBeenCalledWith(expect.anything(), [
+			"note-1",
+		]);
+		expect(result.current.notes[0].content).toBe("Hydrated Content");
+
+		// 2回目の同一ID呼び出しでは重複フェッチされないこと
+		await act(async () => {
+			const res = await result.current.hydrateNotesByIds(["note-1"]);
+			expect(res.get("note-1")).toBe("Hydrated Content");
+		});
+		expect(fetchNoteContents).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -165,7 +176,6 @@ describe("useNotes - Inbox Cache Isolation & On-demand Fetching", () => {
 
 	it("初期ロード時（exact/domain）は Inbox をフェッチせず、Inboxタブ選択時にオンデマンド取得されること", async () => {
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValue([
 			{
 				id: "inbox-1",
@@ -174,7 +184,6 @@ describe("useNotes - Inbox Cache Isolation & On-demand Fetching", () => {
 				created_at: new Date().toISOString(),
 			} as unknown as Note,
 		]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValue([]);
 
 		const { result, rerender } = renderHook(
 			({ scope }: { scope: "exact" | "domain" | "inbox" }) =>
@@ -204,7 +213,6 @@ describe("useNotes - Inbox Cache Isolation & On-demand Fetching", () => {
 
 	it("ブラウザURL変更時、Pageノートのみ再取得され、Inboxキャッシュが破棄されず保護されること", async () => {
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValue([
 			{
 				id: "inbox-1",
@@ -213,7 +221,6 @@ describe("useNotes - Inbox Cache Isolation & On-demand Fetching", () => {
 				created_at: new Date().toISOString(),
 			} as unknown as Note,
 		]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValue([]);
 
 		const { result, rerender } = renderHook(
 			({ url, scope }) =>
@@ -258,7 +265,6 @@ describe("useNotes - Inbox Cache Isolation & On-demand Fetching", () => {
 		});
 
 		vi.mocked(fetchExtensionInboxMetadatas).mockReturnValueOnce(inboxPromise);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValueOnce([]);
 
 		const { result } = renderHook(() =>
 			useNotes(mockAuthStatus, "https://example.com", vi.fn(), "exact"),
@@ -402,7 +408,6 @@ describe("useNotes - Silent Refetching", () => {
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue(
 			mockNotes as unknown as Note[],
 		);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 
 		const { result } = renderHook(() =>
 			useNotes(mockAuthStatus, "https://example.com/page", vi.fn(), "exact"),
@@ -458,7 +463,6 @@ describe("useNotes - Silent Refetching", () => {
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue(
 			mockNotes as unknown as Note[],
 		);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 
 		const { result } = renderHook(() =>
 			useNotes(mockAuthStatus, "https://example.com/page", vi.fn(), "exact"),
@@ -490,7 +494,6 @@ describe("useNotes - Guest Mode Scenario", () => {
 		const setTotalNoteCount = vi.fn();
 
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 
 		const { result } = renderHook(() =>
 			useNotes(
@@ -646,17 +649,10 @@ describe("useNotes - Favorite Isolation & Deduplication", () => {
 		} as unknown as Note;
 
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([
 			favInboxNote,
 		]);
-		vi.mocked(fetchExtensionFavoriteContents).mockResolvedValue([
-			{ id: "inbox-fav-1", content: "Favorite in Inbox" },
-		]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValue([favInboxNote]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValue([
-			{ id: "inbox-fav-1", content: "Favorite in Inbox" },
-		]);
 
 		const { result, rerender } = renderHook(
 			({ scope }: { scope: "exact" | "domain" | "inbox" }) =>
@@ -683,7 +679,6 @@ describe("useNotes - Favorite Isolation & Deduplication", () => {
 
 	it("URL変更時、favoriteNotesが再フェッチされずキャッシュが保護されること", async () => {
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValue([]);
 		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([
 			{
 				id: "fav-1",
@@ -693,7 +688,6 @@ describe("useNotes - Favorite Isolation & Deduplication", () => {
 				created_at: new Date().toISOString(),
 			} as unknown as Note,
 		]);
-		vi.mocked(fetchExtensionFavoriteContents).mockResolvedValue([]);
 
 		const { result, rerender } = renderHook(
 			({ url }) => useNotes(mockAuthStatus, url, vi.fn(), "exact"),
@@ -745,11 +739,8 @@ describe("useNotes - Optimistic update and rollback", () => {
 				created_at: new Date().toISOString(),
 			} as unknown as Note,
 		]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionFavoriteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValueOnce([]);
 		vi.mocked(updateNoteEntity).mockReturnValueOnce(updatePromise);
 
 		const { result } = renderHook(() =>
@@ -784,6 +775,51 @@ describe("useNotes - Optimistic update and rollback", () => {
 			result.current.notes.find((n) => n.id === "note-opt-1")?.content,
 		).toBe("Original Content");
 	});
+
+	it("toggleResolved実行時、0msでローカルStateが更新され、通信失敗時に元のis_resolvedへロールバックされること", async () => {
+		let rejectResolve: (reason?: unknown) => void = () => {};
+		const resolvePromise = new Promise<Note>((_, reject) => {
+			rejectResolve = reject;
+		});
+		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValueOnce([
+			{
+				id: "note-res-1",
+				url_pattern: "example.com/page",
+				scope: "exact",
+				content: "Resolve me",
+				is_resolved: false,
+				created_at: new Date().toISOString(),
+			} as unknown as Note,
+		]);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValueOnce([]);
+		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValueOnce([]);
+		vi.mocked(updateNoteEntity).mockReturnValueOnce(resolvePromise);
+
+		const { result } = renderHook(() =>
+			useNotes(mockAuthStatus, "https://example.com/page", vi.fn(), "exact"),
+		);
+		await waitFor(() => expect(result.current.notes).toHaveLength(1));
+
+		let toggleActionPromise: Promise<boolean>;
+		act(() => {
+			toggleActionPromise = result.current.toggleResolved("note-res-1", false);
+		});
+
+		// 0ms で is_resolved が true へ先行更新されること
+		expect(
+			result.current.notes.find((n) => n.id === "note-res-1")?.is_resolved,
+		).toBe(true);
+
+		// 通信失敗時に false へロールバックされること
+		await act(async () => {
+			rejectResolve(new Error("Network Error"));
+			const ok = await toggleActionPromise;
+			expect(ok).toBe(false);
+		});
+		expect(
+			result.current.notes.find((n) => n.id === "note-res-1")?.is_resolved,
+		).toBe(false);
+	});
 });
 
 describe("useNotes - Soft Delete & Restore", () => {
@@ -812,11 +848,8 @@ describe("useNotes - Soft Delete & Restore", () => {
 		} as unknown as Note;
 
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValueOnce([targetNote]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionFavoriteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValueOnce([]);
 		vi.mocked(softDeleteNoteEntity).mockResolvedValueOnce({
 			...targetNote,
 			deleted_at: new Date().toISOString(),
@@ -855,11 +888,8 @@ describe("useNotes - Soft Delete & Restore", () => {
 		} as unknown as Note;
 
 		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionNoteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionFavoriteContents).mockResolvedValueOnce([]);
 		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValueOnce([]);
-		vi.mocked(fetchExtensionInboxContents).mockResolvedValueOnce([]);
 		vi.mocked(restoreNoteEntity).mockResolvedValueOnce({
 			...targetNote,
 			deleted_at: null,
@@ -903,5 +933,133 @@ describe("useNotes - Soft Delete & Restore", () => {
 			false,
 		);
 		expect(toast.error).toHaveBeenCalled();
+	});
+});
+
+describe("useNotes - Storage Limit & Total Count Unification", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("ゲストモードで totalNoteCount が 50 のとき、現在ページが 0 件でも addNote がブロックされ toast.error が呼ばれること", async () => {
+		const toastErrorSpy = vi.spyOn(toast, "error");
+		const authStatus: AuthStatus = {
+			mode: "guest",
+			session: null,
+			userId: "guest-user",
+		};
+
+		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([]);
+
+		const { result } = renderHook(() =>
+			useNotes(authStatus, "https://example.com/empty", vi.fn(), "exact", 50),
+		);
+
+		await waitFor(() => {
+			expect(fetchExtensionNoteMetadatas).toHaveBeenCalled();
+		});
+		expect(result.current.notes).toHaveLength(0);
+
+		let added = true;
+		await act(async () => {
+			added = await result.current.addNote(
+				"Blocked guest note",
+				"exact",
+				"info",
+			);
+		});
+
+		expect(added).toBe(false);
+		expect(result.current.notes).toHaveLength(0);
+		expect(toastErrorSpy).toHaveBeenCalledWith(
+			"Note storage limit reached (Max 50 notes). Please sign in for unlimited cloud sync.",
+		);
+	});
+
+	it("addNote で Inbox ノートを作成した際も setTotalNoteCount が +1 更新されること", async () => {
+		const setTotalNoteCount = vi.fn();
+		const mockSession = { user: { id: "user-1" } } as unknown as Session;
+		const authStatus: AuthStatus = {
+			mode: "authenticated",
+			session: mockSession,
+			userId: "user-1",
+		};
+
+		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([]);
+		vi.mocked(fetchExtensionInboxMetadatas).mockResolvedValue([]);
+		vi.mocked(createNoteEntity).mockResolvedValue({
+			id: "inbox-new-1",
+			user_id: "user-1",
+			url_pattern: "inbox",
+			content: "New Inbox Note",
+			scope: "inbox",
+			note_type: "info",
+			sort_order: 0,
+			created_at: new Date().toISOString(),
+			updated_at: new Date().toISOString(),
+			is_expanded: false,
+			is_favorite: false,
+			is_pinned: false,
+			is_resolved: false,
+			tags: [],
+			draft_id: null,
+			deleted_at: null,
+		});
+
+		const { result } = renderHook(() =>
+			useNotes(
+				authStatus,
+				"https://example.com/page",
+				setTotalNoteCount,
+				"inbox",
+				10,
+			),
+		);
+
+		await act(async () => {
+			const ok = await result.current.addNote(
+				"New Inbox Note",
+				"inbox",
+				"info",
+			);
+			expect(ok).toBe(true);
+		});
+
+		expect(setTotalNoteCount).toHaveBeenCalledTimes(1);
+		const updater = setTotalNoteCount.mock.calls[0]?.[0] as (
+			prev: number,
+		) => number;
+		expect(updater(10)).toBe(11);
+	});
+
+	it("addNote で DB から note storage limit reached エラーが返った場合に専用トーストが表示されること", async () => {
+		const toastErrorSpy = vi.spyOn(toast, "error");
+		const mockSession = { user: { id: "user-1" } } as unknown as Session;
+		const authStatus: AuthStatus = {
+			mode: "authenticated",
+			session: mockSession,
+			userId: "user-1",
+		};
+
+		vi.mocked(fetchExtensionNoteMetadatas).mockResolvedValue([]);
+		vi.mocked(fetchExtensionFavoriteMetadatas).mockResolvedValue([]);
+		vi.mocked(createNoteEntity).mockRejectedValueOnce(
+			new Error("note storage limit reached"),
+		);
+
+		const { result } = renderHook(() =>
+			useNotes(authStatus, "https://example.com/page", vi.fn(), "exact", 500),
+		);
+
+		await act(async () => {
+			const ok = await result.current.addNote("Over limit", "exact", "info");
+			expect(ok).toBe(false);
+		});
+
+		expect(toastErrorSpy).toHaveBeenCalledWith(
+			"Note storage limit reached (500 notes). Please free up space or upgrade to Pro.",
+		);
 	});
 });

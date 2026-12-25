@@ -2,17 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import QuickPanel from "./QuickPanel";
 
-const mockAuthStatus: { userId: string; userPlan: "free" | "pro" } = {
-	userId: "user-123",
-	userPlan: "free",
-};
-
-vi.mock("../hooks/useAuth", () => ({
-	useAuth: () => ({
-		authStatus: mockAuthStatus,
-	}),
-}));
-
 const mockGet = vi.fn();
 const mockSet = vi.fn();
 const localStorageStore = new Map<string, string>();
@@ -47,7 +36,6 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 	beforeEach(() => {
 		vi.clearAllMocks();
 		localStorage.clear();
-		mockAuthStatus.userPlan = "free";
 		mockGet.mockImplementation((_key, cb) => cb({}));
 	});
 
@@ -55,6 +43,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -81,6 +70,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -103,6 +93,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -121,6 +112,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -162,6 +154,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -181,6 +174,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -202,6 +196,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -224,6 +219,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -251,6 +247,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -275,6 +272,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		const { unmount } = render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -302,6 +300,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		const { container, rerender } = render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -318,6 +317,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		rerender(
 			<QuickPanel
 				currentDomain={null}
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -346,6 +346,7 @@ describe("QuickPanel Component - Secondary Layout Guarding & Refined Layout", ()
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={mockOnAddNote}
 				onAppendDiary={mockOnAppendDiary}
 				userPlan="free"
@@ -368,14 +369,17 @@ describe("QuickPanel Component - Namespace Separation Test", () => {
 		mockGet.mockImplementation((key, cb) => {
 			if (key === "quick_note_text_user-123") {
 				cb({ "quick_note_text_user-123": "User 123 Draft" });
+			} else if (key === "quick_note_text_user-456") {
+				cb({ "quick_note_text_user-456": "User 456 Draft" });
 			} else {
 				cb({});
 			}
 		});
 
-		render(
+		const { rerender } = render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn().mockResolvedValue(true)}
 				onAppendDiary={vi.fn().mockResolvedValue(true)}
 				userPlan="free"
@@ -385,7 +389,24 @@ describe("QuickPanel Component - Namespace Separation Test", () => {
 		);
 
 		expect(mockGet).toHaveBeenCalledWith(
-			expect.stringMatching(/^quick_note_text_/),
+			"quick_note_text_user-123",
+			expect.any(Function),
+		);
+
+		rerender(
+			<QuickPanel
+				currentDomain="example.com"
+				userId="user-456"
+				onAddNote={vi.fn().mockResolvedValue(true)}
+				onAppendDiary={vi.fn().mockResolvedValue(true)}
+				userPlan="free"
+				isMaximized={false}
+				onToggleMaximize={vi.fn()}
+			/>,
+		);
+
+		expect(mockGet).toHaveBeenCalledWith(
+			"quick_note_text_user-456",
 			expect.any(Function),
 		);
 	});
@@ -398,6 +419,7 @@ describe("QuickPanel Limit Validation Test", () => {
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn()}
 				onAppendDiary={vi.fn()}
 				userPlan="free"
@@ -419,13 +441,13 @@ describe("QuickPanel Limit Validation Test", () => {
 
 describe("QuickPanel Pro Plan Limit Validation Test", () => {
 	it("Proユーザーの場合、10,001文字入力時もNoteボタンは活性化し、30,001文字でdisabledになること", async () => {
-		mockAuthStatus.userPlan = "pro";
 		const longText10k = "a".repeat(10001);
 		const longText30k = "a".repeat(30001);
 
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn()}
 				onAppendDiary={vi.fn()}
 				userPlan="pro"
@@ -456,6 +478,7 @@ describe("QuickPanel - Pane-Level Maximize Integration", () => {
 		const { container, rerender } = render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn().mockResolvedValue(true)}
 				onAppendDiary={vi.fn().mockResolvedValue(true)}
 				userPlan="free"
@@ -475,6 +498,7 @@ describe("QuickPanel - Pane-Level Maximize Integration", () => {
 		rerender(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn().mockResolvedValue(true)}
 				onAppendDiary={vi.fn().mockResolvedValue(true)}
 				userPlan="free"
@@ -506,6 +530,7 @@ describe("QuickPanel - 2-Tab Header & Command / Preview Integration", () => {
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn().mockResolvedValue(true)}
 				onAppendDiary={vi.fn().mockResolvedValue(true)}
 				userPlan="free"
@@ -545,6 +570,7 @@ describe("QuickPanel - 2-Tab Header & Command / Preview Integration", () => {
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn()}
 				onAppendDiary={vi.fn()}
 				userPlan="free"
@@ -573,6 +599,7 @@ describe("QuickPanel - 2-Tab Header & Command / Preview Integration", () => {
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn()}
 				onAppendDiary={vi.fn()}
 				userPlan="free"
@@ -602,6 +629,7 @@ describe("QuickPanel - 2-Tab Header & Command / Preview Integration", () => {
 		render(
 			<QuickPanel
 				currentDomain="example.com"
+				userId="user-123"
 				onAddNote={vi.fn()}
 				onAppendDiary={vi.fn()}
 				userPlan="free"

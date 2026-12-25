@@ -200,6 +200,82 @@ describe("NoteList - 完了シーケンシャルアニメーション", () => {
 		// 600ms経過してカードが縮みきった後に、初めてDB更新関数が呼ばれたことを検証
 		expect(mockOnToggleResolved).toHaveBeenCalledWith("note-1", false);
 	});
+
+	it("完了トグル時、0ms〜300msはgrid-rows-[1fr]を維持し、300ms経過後にgrid-rows-[0fr]かつpb-0へ遷移し、500ms後にonToggleResolvedが呼ばれること", () => {
+		const mockOnToggleResolved = vi.fn().mockResolvedValue(true);
+		const testNotes = [
+			{
+				id: "note-anim-1",
+				content: "テストノート1",
+				note_type: "info" as const,
+				scope: "exact" as const,
+				is_resolved: false,
+				is_favorite: false,
+				is_pinned: false,
+				is_expanded: false,
+				sort_order: 1,
+				created_at: new Date().toISOString(),
+				updated_at: new Date().toISOString(),
+				user_id: "user-1",
+				url_pattern: "example.com",
+				draft_id: null,
+				tags: [],
+			},
+			{
+				id: "note-anim-2",
+				content: "テストノート2",
+				note_type: "info" as const,
+				scope: "exact" as const,
+				is_resolved: false,
+				is_favorite: false,
+				is_pinned: false,
+				is_expanded: false,
+				sort_order: 2,
+				created_at: new Date().toISOString(),
+				updated_at: new Date().toISOString(),
+				user_id: "user-1",
+				url_pattern: "example.com",
+				draft_id: null,
+				tags: [],
+			},
+		];
+		render(
+			<NoteList
+				currentFullUrl="https://example.com"
+				loading={false}
+				notes={testNotes as unknown as Note[]}
+				onDelete={vi.fn()}
+				onToggleExpansion={vi.fn()}
+				onToggleFavorite={vi.fn()}
+				onTogglePinned={vi.fn()}
+				onToggleResolved={mockOnToggleResolved}
+				onUpdate={vi.fn()}
+				onUpdateNoteOrder={vi.fn()}
+				showResolved={false}
+			/>,
+		);
+
+		const resolveButtons = screen.getAllByTitle("Mark as resolved");
+		fireEvent.click(resolveButtons[0]);
+
+		// Stage 1 (0ms〜299ms): カード高・余白を維持
+		const wrapper = screen.getByTestId("resolving-wrapper-note-anim-1");
+		expect(wrapper).toHaveClass("grid-rows-[1fr]", "pb-3");
+		expect(mockOnToggleResolved).not.toHaveBeenCalled();
+
+		// Stage 2 (300ms): Grid 0fr かつ pb-0 へ遷移
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+		expect(wrapper).toHaveClass("grid-rows-[0fr]", "pb-0");
+		expect(mockOnToggleResolved).not.toHaveBeenCalled();
+
+		// 完了確定 (500ms)
+		act(() => {
+			vi.advanceTimersByTime(200);
+		});
+		expect(mockOnToggleResolved).toHaveBeenCalledWith("note-anim-1", false);
+	});
 });
 
 describe("NoteList - pointerWithin Collision Detection Sensor", () => {
@@ -713,9 +789,15 @@ describe("NoteList Infinite Scroll Callback Ref Verification", () => {
 		const OriginalIntersectionObserver = window.IntersectionObserver;
 		// biome-ignore lint/complexity/useArrowFunction: function required for constructor call via 'new'
 		window.IntersectionObserver = vi.fn().mockImplementation(function (cb) {
-			intersectCallback = cb;
 			return {
-				observe: observeSpy,
+				observe: (target: Element) => {
+					if (
+						target.getAttribute("data-testid") === "infinite-scroll-sentinel"
+					) {
+						intersectCallback = cb;
+						observeSpy(target);
+					}
+				},
 				disconnect: disconnectSpy,
 				unobserve: vi.fn(),
 			};
@@ -784,9 +866,14 @@ describe("NoteList Infinite Scroll Callback Ref Verification", () => {
 		const OriginalIntersectionObserver = window.IntersectionObserver;
 		// biome-ignore lint/complexity/useArrowFunction: function required for constructor call via 'new'
 		window.IntersectionObserver = vi.fn().mockImplementation(function (cb) {
-			intersectCallback = cb;
 			return {
-				observe: vi.fn(),
+				observe: (target: Element) => {
+					if (
+						target.getAttribute("data-testid") === "infinite-scroll-sentinel"
+					) {
+						intersectCallback = cb;
+					}
+				},
 				disconnect: vi.fn(),
 				unobserve: vi.fn(),
 			};

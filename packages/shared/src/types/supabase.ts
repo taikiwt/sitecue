@@ -228,6 +228,9 @@ isOneToOne: false
               "content": string,"created_at": string,"deleted_at": string,"id": string,"metadata": Json,"tags": (string)[],"template_id": string,"title": string,"updated_at": string,"user_id": string
             }[]
                            },
+"get_extension_note_metadatas":
+{ Args: { "p_domain": string,"p_exact": string,"p_include_inbox"?: boolean }; Returns: Json
+                           },
 "get_matching_active_note_count":
 { Args: { "p_domain": string,"p_exact": string }; Returns: number
                            },
@@ -289,6 +292,9 @@ isOneToOne: false
                            },
 "get_notes_list_slim":
 { Args: { "p_domain"?: string,"p_exact"?: string,"p_include_resolved"?: boolean,"p_limit"?: number,"p_note_type"?: string,"p_offset"?: number,"p_scope_type": string,"p_search"?: string,"p_user_id": string }; Returns: Json
+                           },
+"get_quick_links_for_domain":
+{ Args: { "p_domain": string }; Returns: Json
                            },
 "search_diaries":
 { Args: { "search_query": string }; Returns: {

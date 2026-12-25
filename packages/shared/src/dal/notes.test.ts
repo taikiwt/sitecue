@@ -339,24 +339,22 @@ describe("Shared DAL: notes", () => {
 });
 
 describe("Shared DAL: Extension Notes Isolation", () => {
-	it("fetchExtensionNoteMetadatasのデフォルトでは Inbox スコープが含まれず、オプション指定時のみ含まれること", async () => {
-		const mockOrder2 = vi.fn().mockResolvedValue({ data: [], error: null });
-		const mockOrder1 = vi.fn().mockReturnValue({ order: mockOrder2 });
-		const mockOr = vi.fn().mockReturnValue({ order: mockOrder1 });
-		const mockIs = vi.fn().mockReturnValue({ or: mockOr });
-		const mockSelect = vi.fn().mockReturnValue({ is: mockIs });
-		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
-		const supabase: AnyClient = { from: mockFrom };
+	it("fetchExtensionNoteMetadatasがget_extension_note_metadatas RPCを正しいパラメータで呼び出すこと", async () => {
+		const mockData = [{ id: "note-1", scope: "domain" }];
+		const mockRpc = vi.fn().mockResolvedValue({ data: mockData, error: null });
+		const supabase: AnyClient = { rpc: mockRpc };
 
-		// 1. デフォルト呼び出し
-		await fetchExtensionNoteMetadatas(supabase, {
+		// 1. デフォルト呼び出し（includeInbox: false）
+		const resDefault = await fetchExtensionNoteMetadatas(supabase, {
 			domain: "example.com",
 			exact: "https://example.com/page",
 		});
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
-		expect(mockOr).toHaveBeenCalledWith(
-			expect.not.stringContaining("scope.eq.inbox"),
-		);
+		expect(mockRpc).toHaveBeenCalledWith("get_extension_note_metadatas", {
+			p_domain: "example.com",
+			p_exact: "https://example.com/page",
+			p_include_inbox: false,
+		});
+		expect(resDefault).toEqual(mockData);
 
 		// 2. includeInbox: true 呼び出し
 		await fetchExtensionNoteMetadatas(
@@ -364,39 +362,37 @@ describe("Shared DAL: Extension Notes Isolation", () => {
 			{ domain: "example.com", exact: "https://example.com/page" },
 			{ includeInbox: true },
 		);
-		expect(mockOr).toHaveBeenCalledWith(
-			expect.stringContaining("scope.eq.inbox"),
-		);
+		expect(mockRpc).toHaveBeenLastCalledWith("get_extension_note_metadatas", {
+			p_domain: "example.com",
+			p_exact: "https://example.com/page",
+			p_include_inbox: true,
+		});
 	});
 
-	it("fetchExtensionNoteMetadatasのクエリにお気に入り条件が含まれず、純粋に対象URLのみで構築されること", async () => {
-		const mockOrder2 = vi.fn().mockResolvedValue({ data: [], error: null });
-		const mockOrder1 = vi.fn().mockReturnValue({ order: mockOrder2 });
-		const mockOr = vi.fn().mockReturnValue({ order: mockOrder1 });
-		const mockIs = vi.fn().mockReturnValue({ or: mockOr });
-		const mockSelect = vi.fn().mockReturnValue({ is: mockIs });
-		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
-		const supabase: AnyClient = { from: mockFrom };
+	it("fetchExtensionNoteMetadatasでRPCがnullを返した場合に空配列を返すこと", async () => {
+		const mockRpc = vi.fn().mockResolvedValue({ data: null, error: null });
+		const supabase: AnyClient = { rpc: mockRpc };
 
-		await fetchExtensionNoteMetadatas(supabase, {
+		const res = await fetchExtensionNoteMetadatas(supabase, {
 			domain: "example.com",
-			exact: "https://example.com/page",
+			exact: "https://example.com/page?a=1,2",
 		});
 
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
-		expect(mockOr).toHaveBeenCalledWith(
-			expect.not.stringContaining("is_favorite.eq.true"),
-		);
-		expect(mockOr).toHaveBeenCalledWith(
-			'and(url_pattern.eq."example.com",scope.eq.domain),and(url_pattern.eq."https://example.com/page",scope.eq.exact)',
-		);
+		expect(mockRpc).toHaveBeenCalledWith("get_extension_note_metadatas", {
+			p_domain: "example.com",
+			p_exact: "https://example.com/page?a=1,2",
+			p_include_inbox: false,
+		});
+		expect(res).toEqual([]);
 	});
 
-	it("fetchExtensionFavoriteMetadatasがお気に入り条件（is_favorite=true）でクエリを構築すること", async () => {
+	it("fetchExtensionFavoriteMetadatasがお気に入り条件とレビューノート除外条件でクエリを構築すること", async () => {
 		const mockOrder2 = vi.fn().mockResolvedValue({ data: [], error: null });
 		const mockOrder1 = vi.fn().mockReturnValue({ order: mockOrder2 });
-		const mockIs = vi.fn().mockReturnValue({ order: mockOrder1 });
-		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
+		const mockIsDraftId = vi.fn().mockReturnValue({ order: mockOrder1 });
+		const mockNeqScope = vi.fn().mockReturnValue({ is: mockIsDraftId });
+		const mockIsDeleted = vi.fn().mockReturnValue({ neq: mockNeqScope });
+		const mockEq = vi.fn().mockReturnValue({ is: mockIsDeleted });
 		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
 		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
 		const supabase: AnyClient = { from: mockFrom };
@@ -405,14 +401,18 @@ describe("Shared DAL: Extension Notes Isolation", () => {
 
 		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
 		expect(mockEq).toHaveBeenCalledWith("is_favorite", true);
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockIsDeleted).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockNeqScope).toHaveBeenCalledWith("scope", "draft");
+		expect(mockIsDraftId).toHaveBeenCalledWith("draft_id", null);
 	});
 
-	it("fetchExtensionInboxMetadatasがscope=inboxで絞り込みクエリを構築すること", async () => {
+	it("fetchExtensionInboxMetadatasがscope=inboxとレビューノート除外条件でクエリを構築すること", async () => {
 		const mockOrder2 = vi.fn().mockResolvedValue({ data: [], error: null });
 		const mockOrder1 = vi.fn().mockReturnValue({ order: mockOrder2 });
-		const mockIs = vi.fn().mockReturnValue({ order: mockOrder1 });
-		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
+		const mockIsDraftId = vi.fn().mockReturnValue({ order: mockOrder1 });
+		const mockNeqScope = vi.fn().mockReturnValue({ is: mockIsDraftId });
+		const mockIsDeleted = vi.fn().mockReturnValue({ neq: mockNeqScope });
+		const mockEq = vi.fn().mockReturnValue({ is: mockIsDeleted });
 		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
 		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
 		const supabase: AnyClient = { from: mockFrom };
@@ -421,7 +421,9 @@ describe("Shared DAL: Extension Notes Isolation", () => {
 
 		expect(mockFrom).toHaveBeenCalledWith("sitecue_notes");
 		expect(mockEq).toHaveBeenCalledWith("scope", "inbox");
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockIsDeleted).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockNeqScope).toHaveBeenCalledWith("scope", "draft");
+		expect(mockIsDraftId).toHaveBeenCalledWith("draft_id", null);
 	});
 });
 

@@ -1,3 +1,8 @@
+import {
+	deleteDomainSetting,
+	fetchDomainSetting,
+	upsertDomainSetting,
+} from "@sitecue/shared";
 import type { Session } from "@supabase/supabase-js";
 import {
 	CalendarDays,
@@ -72,8 +77,10 @@ export default function Header({
 	const [isProfileOpen, setIsProfileOpen] = useState(false);
 	const profileMenuRef = useRef<HTMLDivElement>(null);
 
-	const { links, loading, addLink, updateLink, deleteLink } =
-		useQuickLinks(domain);
+	const { links, loading, addLink, updateLink, deleteLink } = useQuickLinks(
+		domain,
+		authStatus.mode,
+	);
 	const showFavicons = links.length > 0 && links.length < 5;
 	const showNumberBadge = links.length >= 5;
 	const relatedFavicons = (links as QuickLinkItem[])
@@ -114,21 +121,23 @@ export default function Header({
 
 	const fetchSettings = useCallback(async () => {
 		if (authStatus.mode === "loading") return;
-		const { data } = await (client as unknown as typeof supabase)
-			.from("sitecue_domain_settings")
-			.select("*")
-			.eq("domain", domain)
-			.maybeSingle();
+		try {
+			const data = await fetchDomainSetting(
+				client as unknown as typeof supabase,
+				domain,
+			);
 
-		if (data) {
-			setSettings({ color: data.color ?? "", label: data.label ?? "" });
-			setEditColor(data.color || "sky-600");
-			setEditLabel(data.label || "");
-		} else {
-			setSettings(null);
-			setEditColor(""); // Default to empty/cleared for new settings
-
-			setEditLabel("");
+			if (data) {
+				setSettings({ color: data.color ?? "", label: data.label ?? "" });
+				setEditColor(data.color || "sky-600");
+				setEditLabel(data.label || "");
+			} else {
+				setSettings(null);
+				setEditColor(""); // Default to empty/cleared for new settings
+				setEditLabel("");
+			}
+		} catch (error) {
+			console.error("Failed to fetch domain settings", error);
 		}
 	}, [domain, authStatus.mode, client]);
 
@@ -147,28 +156,19 @@ export default function Header({
 		try {
 			if (editColor === "") {
 				// Delete settings if cleared
-				const { error } = await (client as unknown as typeof supabase)
-					.from("sitecue_domain_settings")
-					.delete()
-					.eq("user_id", currentUserId)
-					.eq("domain", domain);
-
-				if (error) throw error;
+				await deleteDomainSetting(
+					client as unknown as typeof supabase,
+					currentUserId,
+					domain,
+				);
 			} else {
 				// Upsert settings
-				const { error } = await (client as unknown as typeof supabase)
-					.from("sitecue_domain_settings")
-					.upsert(
-						{
-							user_id: currentUserId,
-							domain: domain,
-							color: editColor,
-							label: editLabel.trim() || null,
-						},
-						{ onConflict: "user_id, domain" },
-					);
-
-				if (error) throw error;
+				await upsertDomainSetting(client as unknown as typeof supabase, {
+					user_id: currentUserId,
+					domain,
+					color: editColor,
+					label: editLabel.trim() || null,
+				});
 			}
 
 			setIsSettingsOpen(false);
