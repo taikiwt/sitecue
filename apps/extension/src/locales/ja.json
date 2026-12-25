@@ -33,6 +33,7 @@
 		"tooltipAlert": "Alert で絞り込み",
 		"tooltipIdea": "Idea で絞り込み",
 		"searchPlaceholder": "検索...",
+		"submitSearch": "検索 (Enter)",
 		"clearSearch": "検索をクリア",
 		"toggleResolved": "完了済みメモの表示/非表示",
 		"toggleFilters": "絞り込み・検索を表示/非表示",
@@ -148,6 +149,8 @@
 		"openCopyMenuAria": "コピーメニューを開く",
 		"copyAsText": "テキストとしてコピー",
 		"copyAsJson": "JSONとしてコピー",
+		"bulkCopyLimitNotice": "一括コピーは{{max}}件までです（現在 {{count}} 件）。絞り込んでからコピーしてください。",
+		"bulkCopyPreparing": "準備中...",
 		"unsavedDiaryChanges": "日記に未保存の変更があります。破棄してもよろしいですか？",
 		"guestLimitWarning": "メモの保存上限に近づいています（{{count}}/50件）。\n無制限のクラウド同期を利用するにはサインインしてください。",
 		"diaryTitle": "日記",
@@ -170,7 +173,8 @@
 		"movedToTrash": "ゴミ箱に移動しました",
 		"restore": "復元",
 		"restoreNoteFailed": "ノートの復元に失敗しました",
-		"restoreLimitReached": "上限（500件）に達しているため復元できません"
+		"restoreLimitReached": "上限（500件）に達しているため復元できません",
+		"noteLimitReached": "ノートの保存上限（500件）に達しました。不要なメモを削除するか、Proへアップグレードしてください。"
 	},
 	"help": {
 		"title": "使い方・ショートカット",

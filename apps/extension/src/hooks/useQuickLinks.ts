@@ -1,71 +1,78 @@
+import {
+	createQuickLink,
+	deleteQuickLink,
+	fetchQuickLinksForDomain,
+	type QuickLink,
+	type QuickLinkType,
+	updateQuickLink,
+} from "@sitecue/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "../supabaseClient";
+import { localClient, supabase } from "../supabaseClient";
+import type { AuthStatus } from "./useAuth";
 
-// biome-ignore lint/suspicious/noExplicitAny: Temporary until shared types are fully implemented for links
-type Link = any;
-// biome-ignore lint/suspicious/noExplicitAny: Temporary
-type InsertLink = any;
+export type QuickLinkInput = {
+	label: string;
+	target_url: string;
+	type: QuickLinkType;
+};
 
-export function useQuickLinks(currentDomain: string | null) {
-	const [links, setLinks] = useState<Link[]>([]);
+const sortQuickLinks = (list: QuickLink[]): QuickLink[] =>
+	[...list].sort((a, b) => {
+		if (a.type === "env" && b.type !== "env") return -1;
+		if (a.type !== "env" && b.type === "env") return 1;
+		return 0;
+	});
+
+export function useQuickLinks(
+	currentDomain: string | null,
+	authMode: AuthStatus["mode"] = "authenticated",
+) {
+	const [links, setLinks] = useState<QuickLink[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const prevDomainRef = useRef<string | null>(null);
+	const prevKeyRef = useRef<string | null>(null);
+
+	const client = authMode === "guest" ? localClient : supabase;
 
 	const fetchLinks = useCallback(async () => {
+		if (authMode === "loading") return;
 		if (!currentDomain) {
 			setLinks([]);
 			setLoading(false);
 			return;
 		}
-
-		// 同一ドメイン内での不要な再実行を完全にガード
-		if (prevDomainRef.current === currentDomain) {
+		const fetchKey = `${authMode}:${currentDomain}`;
+		if (prevKeyRef.current === fetchKey) {
 			return;
 		}
-		prevDomainRef.current = currentDomain;
+		prevKeyRef.current = fetchKey;
 
 		try {
 			setLoading(true);
 			setError(null);
-
-			// Fetch links that match the current domain OR allow fetching all 'env' links
-			// to filter them on the client side for cross-environment linking.
-			const { data, error: fetchError } = await supabase
-				.from("sitecue_links")
-				.select("*")
-				.or(`domain.eq.${currentDomain},type.eq.env`);
-
-			if (fetchError) throw fetchError;
-
-			// Process links:
-			// 1. Outgoing: domain matches currentDomain -> Return as is
-			// 2. Incoming (Env): type is 'env' AND target_url's origin matches currentDomain -> Swap target/label
-			const processedLinks = (data || [])
-				.map((link) => {
-					// 1. Outgoing Link (Normal case)
+			const data = await fetchQuickLinksForDomain(
+				client as unknown as typeof supabase,
+				currentDomain,
+			);
+			const processedLinks = data
+				.map((link): QuickLink | null => {
 					if (link.domain === currentDomain) {
 						return link;
 					}
-
-					// 2. Incoming Env Link (Reverse case)
 					if (link.type === "env") {
 						try {
 							const targetOrigin = new URL(link.target_url).origin;
 							const targetHost = targetOrigin.replace(/^https?:\/\//, "");
-
-							// If the link points TO us, create a "Reverse Link" back to the source
 							if (targetHost === currentDomain) {
 								const protocol =
 									link.domain.includes("localhost") ||
 									link.domain.includes("127.0.0.1")
 										? "http://"
 										: "https://";
-
 								return {
 									...link,
-									label: link.domain, // Just use the domain name, no prefix
-									target_url: `${protocol}${link.domain}`, // Point back to source
+									label: link.domain,
+									target_url: `${protocol}${link.domain}`,
 								};
 							}
 						} catch {
@@ -74,55 +81,33 @@ export function useQuickLinks(currentDomain: string | null) {
 					}
 					return null;
 				})
-				.filter((link): link is Link => link !== null);
+				.filter((link): link is QuickLink => link !== null);
 
-			// Sort: Env links first, then others
-			processedLinks.sort((a, b) => {
-				if (a.type === "env" && b.type !== "env") return -1;
-				if (a.type !== "env" && b.type === "env") return 1;
-				return 0;
-			});
-
-			setLinks(processedLinks);
+			setLinks(sortQuickLinks(processedLinks));
 		} catch (e: unknown) {
-			const err = e as Error;
-			console.error("Error fetching links:", err);
-			setError(err.message);
+			const msg =
+				typeof e === "object" && e !== null && "message" in e
+					? String((e as { message: unknown }).message)
+					: String(e);
+			console.error("Error fetching links:", e);
+			setError(msg);
 		} finally {
 			setLoading(false);
 		}
-	}, [currentDomain]);
+	}, [currentDomain, authMode, client]);
 
 	useEffect(() => {
-		fetchLinks();
+		void fetchLinks();
 	}, [fetchLinks]);
 
-	const addLink = async (link: Omit<InsertLink, "user_id" | "domain">) => {
-		if (!currentDomain) return;
-
+	const addLink = async (link: QuickLinkInput) => {
+		if (!currentDomain || authMode === "loading") return;
 		try {
-			const { data, error } = await supabase
-				.from("sitecue_links")
-				.insert([
-					{
-						...link,
-						domain: currentDomain,
-					},
-				])
-				.select()
-				.single();
-
-			if (error) throw error;
-
-			setLinks((prev) => {
-				const newLinks = [...prev, data];
-				// Keep sort order
-				return newLinks.sort((a, b) => {
-					if (a.type === "env" && b.type !== "env") return -1;
-					if (a.type !== "env" && b.type === "env") return 1;
-					return 0;
-				});
+			const data = await createQuickLink(client as unknown as typeof supabase, {
+				...link,
+				domain: currentDomain,
 			});
+			setLinks((prev) => sortQuickLinks([...prev, data]));
 			return data;
 		} catch (err: unknown) {
 			console.error("Error adding link:", err);
@@ -130,26 +115,17 @@ export function useQuickLinks(currentDomain: string | null) {
 		}
 	};
 
-	const updateLink = async (id: string, updates: Partial<InsertLink>) => {
+	const updateLink = async (id: string, updates: Partial<QuickLinkInput>) => {
+		if (authMode === "loading") return;
 		try {
-			const { data, error } = await supabase
-				.from("sitecue_links")
-				.update(updates)
-				.eq("id", id)
-				.select()
-				.single();
-
-			if (error) throw error;
-
-			setLinks((prev) => {
-				const newLinks = prev.map((l) => (l.id === id ? data : l));
-				// Re-sort
-				return newLinks.sort((a, b) => {
-					if (a.type === "env" && b.type !== "env") return -1;
-					if (a.type !== "env" && b.type === "env") return 1;
-					return 0;
-				});
-			});
+			const data = await updateQuickLink(
+				client as unknown as typeof supabase,
+				id,
+				updates,
+			);
+			setLinks((prev) =>
+				sortQuickLinks(prev.map((l) => (l.id === id ? data : l))),
+			);
 			return data;
 		} catch (err: unknown) {
 			console.error("Error updating link:", err);
@@ -158,12 +134,9 @@ export function useQuickLinks(currentDomain: string | null) {
 	};
 
 	const deleteLink = async (id: string) => {
+		if (authMode === "loading") return;
 		try {
-			const { error } = await supabase
-				.from("sitecue_links")
-				.delete()
-				.eq("id", id);
-			if (error) throw error;
+			await deleteQuickLink(client as unknown as typeof supabase, id);
 			setLinks((prev) => prev.filter((l) => l.id !== id));
 		} catch (err: unknown) {
 			console.error("Error deleting link:", err);

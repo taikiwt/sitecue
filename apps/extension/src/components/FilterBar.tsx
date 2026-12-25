@@ -9,7 +9,7 @@ import {
 	SlidersHorizontal,
 	X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface FilterBarProps {
@@ -45,7 +45,16 @@ export default function FilterBar({
 }: FilterBarProps) {
 	const { t } = useTranslation();
 	const [isFilterOpen, setIsFilterOpen] = useState(false);
+	const [localSearchInput, setLocalSearchInput] = useState(searchQuery);
 	const inputRef = useRef<HTMLInputElement>(null);
+
+	useEffect(() => {
+		setLocalSearchInput(searchQuery);
+	}, [searchQuery]);
+
+	const commitSearch = () => {
+		setSearchQuery(localSearchInput.trim());
+	};
 
 	const hasActiveFilter =
 		filterType !== "all" ||
@@ -201,25 +210,44 @@ export default function FilterBar({
 						{/* 検索窓とResolvedトグル */}
 						<div className="flex items-center gap-1.5 flex-1 justify-end min-w-0">
 							<div className="relative flex items-center bg-base-bg border border-base-border/50 rounded-full px-2.5 py-1 h-7 flex-1 max-w-[140px]">
-								<Search
-									className="w-3.5 h-3.5 text-muted-foreground shrink-0"
-									aria-hidden="true"
-								/>
+								<button
+									type="button"
+									onClick={commitSearch}
+									title={t("filter.submitSearch")}
+									aria-label={t("filter.submitSearch")}
+									className="cursor-pointer text-muted-foreground hover:text-action transition-colors shrink-0"
+								>
+									<Search className="w-3.5 h-3.5" aria-hidden="true" />
+								</button>
 								<input
 									ref={inputRef}
 									type="text"
 									placeholder={t("filter.searchPlaceholder")}
-									value={searchQuery}
-									onChange={(e) => setSearchQuery(e.target.value)}
-									className="w-full min-w-0 text-xs pl-1.5 bg-transparent border-none focus:outline-none placeholder:text-muted-foreground text-action h-full"
+									value={localSearchInput}
+									onChange={(e) => setLocalSearchInput(e.target.value)}
+									onKeyDown={(e) => {
+										if (
+											e.nativeEvent.isComposing ||
+											e.keyCode === 229 ||
+											e.key === "Process"
+										) {
+											return;
+										}
+										if (e.key === "Enter") {
+											e.preventDefault();
+											commitSearch();
+										}
+									}}
+									className="w-full min-w-0 text-xs pl-1.5 pr-4 bg-transparent border-none focus:outline-none placeholder:text-muted-foreground text-action h-full"
 								/>
-								{searchQuery && (
+								{(localSearchInput || searchQuery) && (
 									<button
 										type="button"
 										onMouseDown={(e) => {
 											e.preventDefault();
 										}}
 										onClick={() => {
+											setLocalSearchInput("");
 											setSearchQuery("");
 											inputRef.current?.focus();
 										}}

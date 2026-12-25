@@ -1,15 +1,14 @@
 import type { Note, ViewScope as NoteScope } from "@sitecue/shared";
 import {
 	createNoteEntity,
-	fetchExtensionFavoriteContents,
 	fetchExtensionFavoriteMetadatas,
-	fetchExtensionInboxContents,
 	fetchExtensionInboxMetadatas,
-	fetchExtensionNoteContents,
 	fetchExtensionNoteMetadatas,
+	fetchNoteContents,
 	getScopeUrls,
 	resolveNotePayload,
 	restoreNoteEntity,
+	SHARED_LIMITS,
 	softDeleteNoteEntity,
 	updateNoteEntity,
 } from "@sitecue/shared";
@@ -41,6 +40,7 @@ export function useNotes(
 	currentFullUrl: string,
 	setTotalNoteCount: React.Dispatch<React.SetStateAction<number>>,
 	viewScope: "exact" | "domain" | "inbox",
+	totalNoteCount = 0,
 ) {
 	const [pageNotes, setPageNotes] = useState<Note[]>([]);
 	const [inboxNotes, setInboxNotes] = useState<Note[]>([]);
@@ -59,26 +59,42 @@ export function useNotes(
 	const hasFetchedFavoritesRef = useRef(false);
 	const hasFetchedInboxRef = useRef(false);
 	const isFetchingInboxRef = useRef(false);
+	const hydratedContentMapRef = useRef<Map<string, string>>(new Map());
+	const inFlightIdsRef = useRef<Set<string>>(new Set());
+	const prevUserIdRef = useRef<string | null | undefined>(authStatus.userId);
 
-	// お気に入りノートの本文 Hydration
-	const hydrateFavoriteContent = useCallback(async () => {
-		if (authStatus.mode === "loading") return;
-		try {
-			const data = await fetchExtensionFavoriteContents(
-				client as unknown as typeof supabase,
-			);
-			if (data) {
-				setFavoriteNotes((prevNotes) =>
-					prevNotes.map((note) => {
-						const hydrated = data.find((d) => d.id === note.id);
-						return hydrated ? { ...note, content: hydrated.content } : note;
-					}),
-				);
-			}
-		} catch (error) {
-			console.error("Failed to hydrate favorite notes", error);
+	useEffect(() => {
+		if (prevUserIdRef.current !== authStatus.userId) {
+			prevUserIdRef.current = authStatus.userId;
+			hydratedContentMapRef.current.clear();
+			inFlightIdsRef.current.clear();
+			hasFetchedFavoritesRef.current = false;
+			hasFetchedInboxRef.current = false;
+			hasInitialPageFetchRef.current = false;
 		}
-	}, [authStatus.mode, client]);
+	}, [authStatus.userId]);
+
+	const mergeExistingContent = useCallback(
+		(incoming: Note[], prevNotes: Note[]): Note[] => {
+			return incoming.map((newNote) => {
+				if (newNote.content !== undefined) {
+					hydratedContentMapRef.current.set(newNote.id, newNote.content);
+					return newNote;
+				}
+				const cached = hydratedContentMapRef.current.get(newNote.id);
+				if (cached !== undefined) {
+					return { ...newNote, content: cached } as Note;
+				}
+				const existing = prevNotes.find((n) => n.id === newNote.id);
+				if (existing?.content !== undefined) {
+					hydratedContentMapRef.current.set(newNote.id, existing.content);
+					return { ...newNote, content: existing.content } as Note;
+				}
+				return newNote;
+			});
+		},
+		[],
+	);
 
 	// お気に入りノートのフェッチ（初期ロード時に1回のみ。URL移動では再フェッチしない）
 	const fetchFavoriteNotes = useCallback(async () => {
@@ -87,41 +103,18 @@ export function useNotes(
 			const data = await fetchExtensionFavoriteMetadatas(
 				client as unknown as typeof supabase,
 			);
-			setFavoriteNotes(data || []);
+			setFavoriteNotes((prevNotes) =>
+				mergeExistingContent(data || [], prevNotes),
+			);
 			hasFetchedFavoritesRef.current = true;
-			hydrateFavoriteContent();
 		} catch (error) {
 			console.error("Failed to fetch favorite notes", error);
 		}
-	}, [authStatus.mode, hydrateFavoriteContent, client]);
+	}, [authStatus.mode, client, mergeExistingContent]);
 
 	useEffect(() => {
 		fetchFavoriteNotes();
 	}, [fetchFavoriteNotes]);
-
-	// Page/Domain ノートの Hydration
-	const hydratePageContent = useCallback(async () => {
-		if (!currentFullUrl || authStatus.mode === "loading") return;
-		try {
-			const scopeUrls = getScopeUrls(currentFullUrl);
-			const data = await fetchExtensionNoteContents(
-				client as unknown as typeof supabase,
-				scopeUrls,
-				{ includeInbox: false },
-			);
-
-			if (data) {
-				setPageNotes((prevNotes) =>
-					prevNotes.map((note) => {
-						const hydrated = data.find((d) => d.id === note.id);
-						return hydrated ? { ...note, content: hydrated.content } : note;
-					}),
-				);
-			}
-		} catch (error) {
-			console.error("Failed to hydrate page notes", error);
-		}
-	}, [currentFullUrl, authStatus.mode, client]);
 
 	// Page/Domain ノートのフェッチ（URL変更でトリガー）
 	const fetchPageNotes = useCallback(async () => {
@@ -139,25 +132,16 @@ export function useNotes(
 				{ includeInbox: false },
 			);
 
-			setPageNotes((prevNotes) => {
-				return (data || []).map((newNote) => {
-					const existing = prevNotes.find((n) => n.id === newNote.id);
-					return existing?.content
-						? ({ ...newNote, content: existing.content } as Note)
-						: (newNote as Note);
-				});
-			});
-
-			hydratePageContent();
+			setPageNotes((prevNotes) => mergeExistingContent(data || [], prevNotes));
 		} catch (error) {
 			console.error("Failed to fetch page notes", error);
 		} finally {
 			hasInitialPageFetchRef.current = true;
 			setLoading(false);
 		}
-	}, [currentFullUrl, authStatus.mode, hydratePageContent, client]);
+	}, [currentFullUrl, authStatus.mode, client, mergeExistingContent]);
 
-	// Inbox ノートのオンデマンドフェッチ & Hydration
+	// Inbox ノートのオンデマンドフェッチ
 	const fetchInboxNotes = useCallback(async () => {
 		if (authStatus.mode === "loading" || isFetchingInboxRef.current) return;
 		isFetchingInboxRef.current = true;
@@ -167,26 +151,9 @@ export function useNotes(
 			const metadatas = await fetchExtensionInboxMetadatas(
 				client as unknown as typeof supabase,
 			);
-			setInboxNotes((prevNotes) => {
-				return (metadatas || []).map((newNote) => {
-					const existing = prevNotes.find((n) => n.id === newNote.id);
-					return existing?.content
-						? ({ ...newNote, content: existing.content } as Note)
-						: (newNote as Note);
-				});
-			});
-
-			const contents = await fetchExtensionInboxContents(
-				client as unknown as typeof supabase,
+			setInboxNotes((prevNotes) =>
+				mergeExistingContent(metadatas || [], prevNotes),
 			);
-			if (contents) {
-				setInboxNotes((prevNotes) =>
-					prevNotes.map((note) => {
-						const hydrated = contents.find((d) => d.id === note.id);
-						return hydrated ? { ...note, content: hydrated.content } : note;
-					}),
-				);
-			}
 			hasFetchedInboxRef.current = true;
 		} catch (error) {
 			console.error("Failed to fetch inbox notes", error);
@@ -194,7 +161,7 @@ export function useNotes(
 			isFetchingInboxRef.current = false;
 			setIsInboxLoading(false);
 		}
-	}, [authStatus.mode, client]);
+	}, [authStatus.mode, client, mergeExistingContent]);
 
 	// URL変更監視: Pageノートのみ再フェッチ。Inboxとお気に入りキャッシュは温存。
 	useEffect(() => {
@@ -216,6 +183,82 @@ export function useNotes(
 		for (const n of pageNotes) noteMap.set(n.id, n);
 		return Array.from(noteMap.values()).sort(sortNotesConsistent);
 	}, [favoriteNotes, inboxNotes, pageNotes]);
+
+	const notesRef = useRef<Note[]>(notes);
+	notesRef.current = notes;
+
+	const hydrateNotesByIds = useCallback(
+		async (ids: string[]): Promise<Map<string, string>> => {
+			const resultMap = new Map<string, string>();
+			if (authStatus.mode === "loading" || ids.length === 0) {
+				return resultMap;
+			}
+
+			const missingIds: string[] = [];
+			for (const id of new Set(ids)) {
+				const cached = hydratedContentMapRef.current.get(id);
+				if (cached !== undefined) {
+					resultMap.set(id, cached);
+					continue;
+				}
+				const existingInMemory = notesRef.current.find((n) => n.id === id);
+				if (existingInMemory && existingInMemory.content !== undefined) {
+					hydratedContentMapRef.current.set(id, existingInMemory.content);
+					resultMap.set(id, existingInMemory.content);
+					continue;
+				}
+				if (!inFlightIdsRef.current.has(id)) {
+					missingIds.push(id);
+				}
+			}
+
+			if (missingIds.length === 0) {
+				return resultMap;
+			}
+
+			for (const id of missingIds) {
+				inFlightIdsRef.current.add(id);
+			}
+
+			try {
+				const fetched = await fetchNoteContents(
+					client as unknown as typeof supabase,
+					missingIds,
+				);
+				const fetchedMap = new Map<string, string>();
+				for (const entry of fetched) {
+					hydratedContentMapRef.current.set(entry.id, entry.content);
+					fetchedMap.set(entry.id, entry.content);
+					resultMap.set(entry.id, entry.content);
+				}
+				if (fetchedMap.size > 0) {
+					const applyContents = (prev: Note[]) => {
+						let changed = false;
+						const next = prev.map((note) => {
+							const body = fetchedMap.get(note.id);
+							if (body !== undefined && note.content !== body) {
+								changed = true;
+								return { ...note, content: body };
+							}
+							return note;
+						});
+						return changed ? next : prev;
+					};
+					setPageNotes(applyContents);
+					setInboxNotes(applyContents);
+					setFavoriteNotes(applyContents);
+				}
+			} catch (error) {
+				console.error("Failed to hydrate note contents", error);
+			} finally {
+				for (const id of missingIds) {
+					inFlightIdsRef.current.delete(id);
+				}
+			}
+			return resultMap;
+		},
+		[authStatus.mode, client],
+	);
 
 	// CRUD ヘルパー
 	const updateLocalNoteState = useCallback(
@@ -239,7 +282,7 @@ export function useNotes(
 
 		if (
 			authStatus.mode === "guest" &&
-			notes.filter((n) => n.scope !== "inbox").length >= 50
+			totalNoteCount >= SHARED_LIMITS.GUEST_NOTES_LIMIT.MAX
 		) {
 			toast.error(i18n.t("toast.guestNoteLimitReached"));
 			return false;
@@ -311,6 +354,10 @@ export function useNotes(
 				);
 			}
 
+			if (data.content !== undefined) {
+				hydratedContentMapRef.current.set(data.id, data.content);
+			}
+
 			updateLocalNoteState(
 				(prev) =>
 					prev
@@ -319,18 +366,24 @@ export function useNotes(
 				selectedScope,
 			);
 
-			if (selectedScope !== "inbox") {
-				setTotalNoteCount((prev) => prev + 1);
-			}
+			setTotalNoteCount((prev) => prev + 1);
 			chrome.runtime.sendMessage({ type: "REFRESH_BADGE" });
 			return true;
-		} catch (error) {
+		} catch (error: unknown) {
 			console.error("Failed to create note", error);
 			updateLocalNoteState(
 				(prev) => prev.filter((n) => n.id !== tempId),
 				selectedScope,
 			);
-			toast.error(i18n.t("toast.createNoteFailed"));
+			const msg =
+				typeof error === "object" && error !== null && "message" in error
+					? String((error as { message: unknown }).message)
+					: "";
+			if (msg.includes("limit reached")) {
+				toast.error(i18n.t("toast.noteLimitReached"));
+			} else {
+				toast.error(i18n.t("toast.createNoteFailed"));
+			}
 			return false;
 		}
 	};
@@ -395,6 +448,7 @@ export function useNotes(
 		setFavoriteNotes((prev) =>
 			prev.map((n) => (n.id === id ? { ...n, ...optimisticNote } : n)),
 		);
+		hydratedContentMapRef.current.set(id, optimisticNote.content);
 
 		// 🌟 2. 非同期永続化
 		try {
@@ -444,6 +498,9 @@ export function useNotes(
 			setFavoriteNotes((prev) =>
 				prev.map((n) => (n.id === id ? { ...n, ...data } : n)),
 			);
+			if (data.content !== undefined) {
+				hydratedContentMapRef.current.set(id, data.content);
+			}
 
 			chrome.runtime.sendMessage({ type: "REFRESH_BADGE" });
 			return true;
@@ -454,6 +511,9 @@ export function useNotes(
 			setPageNotes(previousPageNotes);
 			setInboxNotes(previousInboxNotes);
 			setFavoriteNotes(previousFavoriteNotes);
+			if (existingNote.content !== undefined) {
+				hydratedContentMapRef.current.set(id, existingNote.content);
+			}
 
 			let errorMsg = i18n.t("toast.updateNoteFailed");
 			if (typeof error === "object" && error !== null && "message" in error) {
@@ -475,13 +535,9 @@ export function useNotes(
 		async (noteToRestore: Note) => {
 			if (authStatus.mode === "loading") return false;
 
-			const activeNonInboxCount = notes.filter(
-				(n) => n.scope !== "inbox",
-			).length;
 			if (
-				noteToRestore.scope !== "inbox" &&
 				authStatus.mode === "guest" &&
-				activeNonInboxCount >= 50
+				totalNoteCount >= SHARED_LIMITS.GUEST_NOTES_LIMIT.MAX
 			) {
 				toast.error(i18n.t("toast.guestNoteLimitReached"));
 				return false;
@@ -491,6 +547,12 @@ export function useNotes(
 				...noteToRestore,
 				deleted_at: null,
 			};
+			if (restoredNote.content !== undefined) {
+				hydratedContentMapRef.current.set(
+					restoredNote.id,
+					restoredNote.content,
+				);
+			}
 
 			// 0ms 楽観的復元
 			updateLocalNoteState(
@@ -507,9 +569,7 @@ export function useNotes(
 						: [...prev, restoredNote].sort(sortNotesConsistent),
 				);
 			}
-			if (restoredNote.scope !== "inbox") {
-				setTotalNoteCount((prev) => prev + 1);
-			}
+			setTotalNoteCount((prev) => prev + 1);
 
 			try {
 				if (authStatus.mode === "guest") {
@@ -538,9 +598,7 @@ export function useNotes(
 				setFavoriteNotes((prev) =>
 					prev.filter((n) => n.id !== restoredNote.id),
 				);
-				if (restoredNote.scope !== "inbox") {
-					setTotalNoteCount((prev) => Math.max(0, prev - 1));
-				}
+				setTotalNoteCount((prev) => Math.max(0, prev - 1));
 
 				const msg =
 					typeof error === "object" && error !== null && "message" in error
@@ -554,7 +612,13 @@ export function useNotes(
 				return false;
 			}
 		},
-		[authStatus.mode, client, notes, setTotalNoteCount, updateLocalNoteState],
+		[
+			authStatus.mode,
+			client,
+			totalNoteCount,
+			setTotalNoteCount,
+			updateLocalNoteState,
+		],
 	);
 
 	const deleteNote = async (id: string) => {
@@ -570,9 +634,7 @@ export function useNotes(
 		);
 		setFavoriteNotes((prev) => prev.filter((n) => n.id !== id));
 
-		if (noteToDelete.scope !== "inbox") {
-			setTotalNoteCount((prev) => Math.max(0, prev - 1));
-		}
+		setTotalNoteCount((prev) => Math.max(0, prev - 1));
 
 		try {
 			if (authStatus.mode === "guest") {
@@ -627,9 +689,7 @@ export function useNotes(
 					[...prev, noteToDelete].sort(sortNotesConsistent),
 				);
 			}
-			if (noteToDelete.scope !== "inbox") {
-				setTotalNoteCount((prev) => prev + 1);
-			}
+			setTotalNoteCount((prev) => prev + 1);
 			toast.error(i18n.t("toast.deleteNoteFailed"));
 			return false;
 		}
@@ -642,7 +702,20 @@ export function useNotes(
 		const nextStatus = !currentStatus;
 		const targetNote = notes.find((n) => n.id === id);
 		if (!targetNote) return false;
-
+		// 🛡️ ロールバック用バックアップ
+		const previousPageNotes = pageNotes;
+		const previousInboxNotes = inboxNotes;
+		const previousFavoriteNotes = favoriteNotes;
+		// 🌟 1. 0ms 楽観的State更新
+		updateLocalNoteState(
+			(prev) =>
+				prev.map((n) => (n.id === id ? { ...n, is_resolved: nextStatus } : n)),
+			targetNote.scope,
+		);
+		setFavoriteNotes((prev) =>
+			prev.map((n) => (n.id === id ? { ...n, is_resolved: nextStatus } : n)),
+		);
+		// 🌟 2. 非同期永続化
 		try {
 			if (authStatus.mode === "guest") {
 				const guestClient = client as unknown as typeof localClient;
@@ -661,21 +734,20 @@ export function useNotes(
 					is_resolved: nextStatus,
 				});
 			}
-
-			updateLocalNoteState(
-				(prev) =>
-					prev.map((n) =>
-						n.id === id ? { ...n, is_resolved: nextStatus } : n,
-					),
-				targetNote.scope,
-			);
-			setFavoriteNotes((prev) =>
-				prev.map((n) => (n.id === id ? { ...n, is_resolved: nextStatus } : n)),
-			);
-			chrome.runtime.sendMessage({ type: "REFRESH_BADGE" });
+			if (
+				typeof chrome !== "undefined" &&
+				chrome.runtime &&
+				chrome.runtime.sendMessage
+			) {
+				chrome.runtime.sendMessage({ type: "REFRESH_BADGE" });
+			}
 			return true;
 		} catch (error) {
 			console.error("Failed to toggle resolved status", error);
+			// 🛡️ ロールバック実行
+			setPageNotes(previousPageNotes);
+			setInboxNotes(previousInboxNotes);
+			setFavoriteNotes(previousFavoriteNotes);
 			toast.error(i18n.t("toast.updateStatusFailed"));
 			return false;
 		}
@@ -901,6 +973,7 @@ export function useNotes(
 		isInboxLoading,
 		fetchNotes: fetchPageNotes,
 		fetchInboxNotes,
+		hydrateNotesByIds,
 		addNote,
 		updateNote,
 		deleteNote,

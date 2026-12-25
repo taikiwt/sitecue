@@ -22,6 +22,7 @@ import { useMarkdownAssist } from "../hooks/useMarkdownAssist";
 import type { Note, NoteScope, NoteType } from "../hooks/useNotes";
 import MarkdownRenderer from "./MarkdownRenderer";
 import { Button } from "./ui/button";
+import { Skeleton } from "./ui/Skeleton";
 
 // 💡 重いMarkdown解析・DOM描画部を content プロパティのみで厳格に要塞化するコンポーネント
 const MemoizedMarkdown = React.memo(
@@ -34,11 +35,6 @@ const MemoizedMarkdown = React.memo(
 // ... 既存の NoteItemProps と NoteItem コンポーネント定義 ...
 
 const COLLAPSE_THRESHOLD = 160;
-
-// 💡 完了アニメーションの時間をここで一括管理します（ミリ秒単位）
-// 2つの合計値はNoteList.tsx側のsetTimeoutと合わせる必要がある
-const ANIM_STAGE1_DELAY = 300; // 前半：チェックマークだけを表示してカード形状を維持する時間
-const ANIM_STAGE2_DURATION = 200; // 後半：カードが物理的に縮んでスライドして消える時間
 
 export interface NoteItemProps {
 	note: Note;
@@ -78,6 +74,7 @@ export interface NoteItemProps {
 	) => void;
 	isPreview?: boolean;
 	isResolving?: boolean;
+	isCollapsing?: boolean;
 	sortableAttributes?: Record<string, unknown>;
 	sortableListeners?: Record<string, unknown>;
 	dragHandleRef?: React.Ref<HTMLDivElement>;
@@ -101,6 +98,7 @@ function NoteItem({
 	onDraftChange,
 	isPreview = false,
 	isResolving = false,
+	isCollapsing = false,
 	sortableAttributes,
 	sortableListeners,
 	dragHandleRef,
@@ -120,6 +118,7 @@ function NoteItem({
 		hasMatchingDraft ? (editingDraft?.scope ?? note.scope) : note.scope,
 	);
 	const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null);
+	const isContentLoading = note.content === undefined;
 	const [isOverflowing, setIsOverflowing] = useState(() => {
 		return (note.content ?? "").length > 120;
 	});
@@ -134,7 +133,10 @@ function NoteItem({
 	const prevExpandedRef = useRef(note.is_expanded);
 
 	useEffect(() => {
-		if (isPreview) return;
+		if (isPreview || isResolving) {
+			setIsStuck(false);
+			return;
+		}
 		const topSentinel = topSentinelRef.current;
 		const bottomSentinel = bottomSentinelRef.current;
 		if (
@@ -173,7 +175,7 @@ function NoteItem({
 		observer.observe(topSentinel);
 		observer.observe(bottomSentinel);
 		return () => observer.disconnect();
-	}, [isPreview]);
+	}, [isPreview, isResolving]);
 
 	useEffect(() => {
 		if (prevExpandedRef.current && !note.is_expanded) {
@@ -207,34 +209,6 @@ function NoteItem({
 		}
 		prevEditingRef.current = isEditing;
 	}, [isEditing]);
-
-	// 長文見切れを絶対回避しつつ、100%滑らかに縮小させる scrollHeight ハック
-	const [animatingHeight, setAnimatingHeight] = useState<number | null>(null);
-	// 前半200ms（巨大チェックマーク露出中）と、後半400ms（崩落中）の物理フェーズをインメモリ追跡
-	const [isCollapsePhase, setIsCollapsePhase] = useState(false);
-
-	useEffect(() => {
-		if (isResolving && cardRef.current) {
-			// 1. まず実寸高さを測定して固定（クリッピングを完全に防止）
-			const fullHeight = cardRef.current.scrollHeight;
-			setAnimatingHeight(fullHeight);
-			setIsCollapsePhase(false);
-
-			// 2. 🔥【200msタイムライン直列同期の掟】
-			// 200msの間は高さを100%維持し、中央の巨大チェックマークのフェードイン＆バウンスのビューポートを死守！
-			// 200ms経過した瞬間に、collapseフェーズ（物理取り潰し）へ移行させる。
-			const delayTimer = setTimeout(() => {
-				setAnimatingHeight(0);
-				setIsCollapsePhase(true);
-			}, ANIM_STAGE1_DELAY);
-
-			return () => {
-				clearTimeout(delayTimer);
-			};
-		}
-		setAnimatingHeight(null);
-		setIsCollapsePhase(false);
-	}, [isResolving]);
 
 	// 変更検知（無変更保存ガード用防壁）
 	const isUnchanged =
@@ -294,6 +268,7 @@ function NoteItem({
 	};
 
 	const startEditing = () => {
+		if (isContentLoading) return;
 		onRequestEdit(note.id);
 		const initialContent = note.content ?? "";
 		const initialType = note.note_type || "info";
@@ -369,6 +344,7 @@ function NoteItem({
 	};
 
 	const handleCopyNote = () => {
+		if (isContentLoading) return;
 		navigator.clipboard.writeText(note.content);
 		setCopiedNoteId(note.id);
 		toast(t("toast.copiedToClipboard"));
@@ -387,45 +363,18 @@ function NoteItem({
 	}
 
 	const resolvedClasses = note.is_resolved ? "opacity-60 grayscale-[0.5]" : "";
-
-	// アニメーション中の競合排除用クラス出し分け
-	const paddingClass = isResolving && isCollapsePhase ? "p-0" : "p-0";
-	const borderClass =
-		isResolving && isCollapsePhase
-			? "border-transparent"
-			: "border-card-border";
-	// 0ms時点で opacity-0 や scale-95 が入った瞬間にアニメーションが暴発するのを防ぎ、インライン style で秒数を個別管理します。
 	const resolvingClasses = isResolving
-		? ` opacity-0 translate-x-full pointer-events-none ${
-				isCollapsePhase
-					? "overflow-hidden py-0 my-0 border-y-0"
-					: "overflow-visible"
+		? `pointer-events-none overflow-hidden transition-[opacity,transform,border-color] duration-200 ease-in ${
+				isCollapsing
+					? "opacity-0 translate-x-full border-transparent"
+					: "opacity-100 translate-x-0 border-card-border"
 			}`
-		: " opacity-100 translate-x-0 overflow-clip";
+		: "opacity-100 translate-x-0 border-card-border overflow-clip transition-[border-color,box-shadow,transform] duration-200 ease-in-out";
 
 	return (
 		<div
 			ref={cardRef}
-			style={{
-				maxHeight:
-					animatingHeight !== null ? `${animatingHeight}px` : undefined,
-				// 💡【タイムライン個別調律のベストプラクティス】
-				// アニメーション時（isResolving === true）のみ、詳細度を上書きしてブラウザに時間差を直接命じる：
-				//   - max-height: 200msのタイマーで animatingHeight = 0px になった瞬間から、ディレイなし（0ms遅延）で400msかけて縮む。
-				//   - opacity / transform / padding / border / margin: 0msのOnClickの瞬間から 200ms のディレイを厳格に挟んで、後半の400msで綺麗にフェードアウトする。
-				// 通常時はディレイや余韻のないサクサクとした快適な手触りを維持。
-				transition: isResolving
-					? `max-height ${ANIM_STAGE2_DURATION}ms ease-in 0ms, ` +
-						`opacity ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms, ` +
-						`transform ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms, ` +
-						`translate ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms, ` +
-						`padding ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms, ` +
-						`border-color ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms, ` +
-						`margin ${ANIM_STAGE2_DURATION}ms ease-in ${ANIM_STAGE1_DELAY}ms`
-					: "border-color 200ms ease-in-out, box-shadow 200ms ease-in-out, transform 200ms ease-in-out, translate 200ms ease-in-out",
-			}}
-			// 💡 className から一括指定の transition-all を完全削除！
-			className={`bg-base-bg rounded-xl border shadow-2xs group relative flex flex-col ${paddingClass} ${borderClass} ${resolvedClasses} ${resolvingClasses}`}
+			className={`bg-base-bg rounded-xl border shadow-2xs group relative flex flex-col p-0 ${resolvedClasses} ${resolvingClasses}`}
 		>
 			<div
 				ref={topSentinelRef}
@@ -645,6 +594,7 @@ function NoteItem({
 											className="size-7 p-0 rounded-full text-muted-foreground hover:text-action hover:bg-muted"
 											icon={<Pencil className="size-4" />}
 											onClick={startEditing}
+											disabled={isContentLoading}
 											title={t("item.edit")}
 										/>
 										<Button
@@ -659,6 +609,7 @@ function NoteItem({
 												)
 											}
 											onClick={handleCopyNote}
+											disabled={isContentLoading}
 											title={t("item.copy")}
 										/>
 										<Button
@@ -736,7 +687,17 @@ function NoteItem({
 										: "text-action"
 								}`}
 							>
-								<MemoizedMarkdown content={note.content} />
+								{isContentLoading ? (
+									<div
+										className="space-y-2 py-1"
+										data-testid="note-content-skeleton"
+									>
+										<Skeleton className="h-3.5 w-full" />
+										<Skeleton className="h-3.5 w-3/4" />
+									</div>
+								) : (
+									<MemoizedMarkdown content={note.content} />
+								)}
 							</div>
 
 							{isCollapsed && (
@@ -820,6 +781,7 @@ function arePropsEqual(prevProps: NoteItemProps, nextProps: NoteItemProps) {
 		prevProps.isFavoriteList === nextProps.isFavoriteList &&
 		prevProps.isEditing === nextProps.isEditing &&
 		prevProps.isResolving === nextProps.isResolving &&
+		prevProps.isCollapsing === nextProps.isCollapsing &&
 		prevProps.isPreview === nextProps.isPreview &&
 		prevProps.onRequestEdit === nextProps.onRequestEdit &&
 		prevProps.onSetIsEditDirty === nextProps.onSetIsEditDirty &&

@@ -43,6 +43,32 @@ vi.stubGlobal("chrome", {
 });
 
 // Supabaseのグローバルモック
+const createMockFromBuilder = () => {
+	const deleteChain = {
+		eq: vi.fn().mockImplementation(() => deleteChain),
+		// biome-ignore lint/suspicious/noThenProperty: mimicking Supabase PostgrestBuilder Thenable
+		then: (onfulfilled?: (value: { error: null }) => unknown) =>
+			Promise.resolve({ error: null }).then(onfulfilled),
+	};
+
+	return {
+		select: vi.fn().mockReturnThis(),
+		eq: vi.fn().mockReturnThis(),
+		neq: vi.fn().mockReturnThis(),
+		is: vi.fn().mockReturnThis(),
+		in: vi.fn().mockReturnThis(),
+		or: vi.fn().mockReturnThis(),
+		order: vi.fn().mockReturnThis(),
+		limit: vi.fn().mockReturnThis(),
+		single: vi.fn().mockResolvedValue({ data: null, error: null }),
+		maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+		insert: vi.fn().mockReturnThis(),
+		update: vi.fn().mockReturnThis(),
+		upsert: vi.fn().mockResolvedValue({ error: null }),
+		delete: vi.fn().mockReturnValue(deleteChain),
+	};
+};
+
 vi.mock("./supabaseClient", () => ({
 	supabase: {
 		auth: {
@@ -53,24 +79,12 @@ vi.mock("./supabaseClient", () => ({
 				.fn()
 				.mockResolvedValue({ data: { session: null }, error: null }),
 		},
-		from: vi.fn().mockReturnValue({
-			select: vi.fn().mockReturnThis(),
-			eq: vi.fn().mockReturnThis(),
-			or: vi.fn().mockReturnThis(),
-			maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-			upsert: vi.fn().mockResolvedValue({ error: null }),
-			delete: vi.fn().mockResolvedValue({ error: null }),
-		}),
+		rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+		from: vi.fn().mockImplementation(() => createMockFromBuilder()),
 	},
 	localClient: {
-		from: vi.fn().mockReturnValue({
-			select: vi.fn().mockReturnThis(),
-			eq: vi.fn().mockReturnThis(),
-			or: vi.fn().mockReturnThis(),
-			maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-			upsert: vi.fn().mockResolvedValue({ error: null }),
-			delete: vi.fn().mockResolvedValue({ error: null }),
-		}),
+		rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+		from: vi.fn().mockImplementation(() => createMockFromBuilder()),
 	},
 }));
 

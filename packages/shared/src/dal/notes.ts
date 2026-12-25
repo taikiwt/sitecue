@@ -356,54 +356,13 @@ export async function fetchExtensionNoteMetadatas(
 	scopeUrls: { domain: string; exact: string },
 	options?: FetchExtensionNotesOptions,
 ): Promise<Note[]> {
-	const orConditions = [
-		`and(url_pattern.eq."${scopeUrls.domain}",scope.eq.domain)`,
-		`and(url_pattern.eq."${scopeUrls.exact}",scope.eq.exact)`,
-	];
-
-	if (options?.includeInbox) {
-		orConditions.push("scope.eq.inbox");
-	}
-
-	const { data, error } = await supabase
-		.from("sitecue_notes")
-		.select(
-			"id, user_id, url_pattern, scope, note_type, sort_order, created_at, is_expanded, is_favorite, is_pinned, is_resolved, tags",
-		)
-		.is("deleted_at", null)
-		.or(orConditions.join(","))
-		.order("sort_order", { ascending: true })
-		.order("created_at", { ascending: true });
-
+	const { data, error } = await supabase.rpc("get_extension_note_metadatas", {
+		p_domain: scopeUrls.domain,
+		p_exact: scopeUrls.exact,
+		p_include_inbox: options?.includeInbox ?? false,
+	});
 	if (error) throw error;
-	return data as Note[];
-}
-
-/**
- * 拡張機能用のノート本文をHydration取得する
- */
-export async function fetchExtensionNoteContents(
-	supabase: SupabaseClient,
-	scopeUrls: { domain: string; exact: string },
-	options?: FetchExtensionNotesOptions,
-): Promise<{ id: string; content: string }[]> {
-	const orConditions = [
-		`and(url_pattern.eq."${scopeUrls.domain}",scope.eq.domain)`,
-		`and(url_pattern.eq."${scopeUrls.exact}",scope.eq.exact)`,
-	];
-
-	if (options?.includeInbox) {
-		orConditions.push("scope.eq.inbox");
-	}
-
-	const { data, error } = await supabase
-		.from("sitecue_notes")
-		.select("id, content")
-		.is("deleted_at", null)
-		.or(orConditions.join(","));
-
-	if (error) throw error;
-	return data || [];
+	return (data as Note[] | null) ?? [];
 }
 
 /**
@@ -415,31 +374,17 @@ export async function fetchExtensionFavoriteMetadatas(
 	const { data, error } = await supabase
 		.from("sitecue_notes")
 		.select(
-			"id, user_id, url_pattern, scope, note_type, sort_order, created_at, is_expanded, is_favorite, is_pinned, is_resolved, tags",
+			"id, user_id, url_pattern, scope, note_type, sort_order, created_at, updated_at, is_expanded, is_favorite, is_pinned, is_resolved, tags, draft_id, deleted_at",
 		)
 		.eq("is_favorite", true)
 		.is("deleted_at", null)
+		.neq("scope", "draft")
+		.is("draft_id", null)
 		.order("sort_order", { ascending: true })
 		.order("created_at", { ascending: true });
 
 	if (error) throw error;
-	return data as Note[];
-}
-
-/**
- * 拡張機能用のお気に入りノート本文を取得する (Hydration用)
- */
-export async function fetchExtensionFavoriteContents(
-	supabase: SupabaseClient,
-): Promise<{ id: string; content: string }[]> {
-	const { data, error } = await supabase
-		.from("sitecue_notes")
-		.select("id, content")
-		.eq("is_favorite", true)
-		.is("deleted_at", null);
-
-	if (error) throw error;
-	return data || [];
+	return (data as Note[]) ?? [];
 }
 
 /**
@@ -451,31 +396,17 @@ export async function fetchExtensionInboxMetadatas(
 	const { data, error } = await supabase
 		.from("sitecue_notes")
 		.select(
-			"id, user_id, url_pattern, scope, note_type, sort_order, created_at, is_expanded, is_favorite, is_pinned, is_resolved, tags",
+			"id, user_id, url_pattern, scope, note_type, sort_order, created_at, updated_at, is_expanded, is_favorite, is_pinned, is_resolved, tags, draft_id, deleted_at",
 		)
 		.eq("scope", "inbox")
 		.is("deleted_at", null)
+		.neq("scope", "draft")
+		.is("draft_id", null)
 		.order("sort_order", { ascending: true })
 		.order("created_at", { ascending: true });
 
 	if (error) throw error;
-	return data as Note[];
-}
-
-/**
- * Inboxノートの本文を単独Hydration取得する
- */
-export async function fetchExtensionInboxContents(
-	supabase: SupabaseClient,
-): Promise<{ id: string; content: string }[]> {
-	const { data, error } = await supabase
-		.from("sitecue_notes")
-		.select("id, content")
-		.eq("scope", "inbox")
-		.is("deleted_at", null);
-
-	if (error) throw error;
-	return data || [];
+	return (data as Note[]) ?? [];
 }
 
 /**

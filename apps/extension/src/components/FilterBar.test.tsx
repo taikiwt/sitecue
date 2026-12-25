@@ -57,4 +57,36 @@ describe("FilterBar Component", () => {
 		fireEvent.click(maxBtn);
 		expect(onToggleMaximizeMock).toHaveBeenCalledTimes(1);
 	});
+
+	it("検索入力は文字入力だけでは確定せず、Enter押下または検索ボタンクリックでsetSearchQueryが呼ばれること（IME変換中は抑止）", () => {
+		const setSearchQueryMock = vi.fn();
+		render(<FilterBar {...mockProps} setSearchQuery={setSearchQueryMock} />);
+
+		fireEvent.click(screen.getByTitle("Toggle filters and search"));
+		const input = screen.getByPlaceholderText("Search...");
+
+		// 入力だけでは確定しない
+		fireEvent.change(input, { target: { value: "  react  " } });
+		expect(setSearchQueryMock).not.toHaveBeenCalled();
+
+		// IME 変換中の Enter は抑止される
+		fireEvent.keyDown(input, { key: "Enter", isComposing: true, keyCode: 229 });
+		expect(setSearchQueryMock).not.toHaveBeenCalled();
+
+		// 通常 Enter でトリム済みクエリが確定される
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(setSearchQueryMock).toHaveBeenCalledWith("react");
+
+		// 検索ボタンクリックでも確定される
+		setSearchQueryMock.mockClear();
+		fireEvent.change(input, { target: { value: "vue" } });
+		fireEvent.click(screen.getByTitle("Search (Enter)"));
+		expect(setSearchQueryMock).toHaveBeenCalledWith("vue");
+
+		// クリアボタン押下でローカル入力とsetSearchQuery双方が空になる
+		setSearchQueryMock.mockClear();
+		fireEvent.click(screen.getByTitle("Clear search"));
+		expect(input).toHaveValue("");
+		expect(setSearchQueryMock).toHaveBeenCalledWith("");
+	});
 });

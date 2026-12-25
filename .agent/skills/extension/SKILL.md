@@ -10,6 +10,7 @@ description: Chrome拡張機能（WXT/Manifest V3）、OAuth認証、ゲスト�
 ## 1. Shared Logic & Service Worker Rules
 - **DOM 依存の警戒**: `background.ts` (Service Worker) から DOM API (`window`, `document`) 依存コードを呼び出すとクラッシュする。URL正規化やタグ抽出は必ず純粋な `@sitecue/shared` からインポートすること。
 - **Dynamic Permissions**: `<all_urls>` の一括要求は禁止。必要時は `optional_host_permissions` に定義し `browser.permissions.request` で動的要求すること。
+- **WXT Entrypoints テスト隔離規約:** WXT の自動スキャン衝突（Duplicate Entrypoints）を防ぐため、`apps/extension/entrypoints/` 配下にはテストファイル（`*.test.ts`）を配置せず、`apps/extension/src/` 配下へ配置すること。
 
 ## 2. Authentication & Isolation
 - **OAuth (WebAuthFlow)**: 拡張機能内の認証は `chrome.identity.launchWebAuthFlow` を使用すること。`options.redirectTo` には `chrome.identity.getRedirectURL()` を指定し、Google ログイン時は `prompt: 'select_account'` を付与すること。
@@ -39,6 +40,11 @@ description: Chrome拡張機能（WXT/Manifest V3）、OAuth認証、ゲスト�
 - **エリア単位最大化規約 (Pane-Level Maximization Rule):** サイドパネル内の最大化は `maximizedPane: "none" | "quick" | "notes"` の単一ステートで管理し、対象エリアのコンテナ全体（タブバーやスコープバーを含む）を全画面展開すること。最大化中もエリア内のタブ切替やフィルタ操作が可能でなければならない。
 - **ドメイン設定・QuickLinks 統合規約:** ドメインに紐づくDB設定リソース（ドメインラベル・カラーおよび `sitecue_links`）は `Header` の展開パネル内へ集約し、`QuickPanel` にはローカルストレージ完結の一時作業機能（`Note` / `Command`）のみを配置すること。
 - **論理削除フィルタリング規約:** `sitecue_notes` を取得・集計・検索する全クエリおよび RPC 関数は、ゴミ箱専用クエリを除き必ず `deleted_at IS NULL` を条件に含めること。
+- **Markdown 空行維持 SSOT 規約:** Markdown 閲覧・プレビュー描画時は `@sitecue/shared` の `preserveBlankLines` を通して連続空行（コードブロック内は保護）をそのまま表現すること。
+- **完了アニメーション Grid 収縮 ＆ Sticky 保護規約:** ノート完了時の退場アニメーションは `@dnd-kit` の sortable ラッパー内側に独立配置した CSS Grid ラッパー（`grid-template-rows: 1fr -> 0fr` と `pb-3 -> pb-0` の同時遷移）で行い、通常表示時は `sticky` ヘッダー保護のため親ラッパーに `overflow-hidden` を付与しないこと。
+- **Service Worker バッジ更新最適化規約:** `background.ts` では未ログイン（非ゲスト・セッションなし）時の RPC 呼び出しをスキップし、同一タブ・同一 URL の短時間連続イベント（`onUpdated` の `url` + `complete`）は in-flight 重複排除と TTL キャッシュでバッジ再描画し重複 RPC を抑止すること。
+- **ストレージ上限カウント統一規約:** Free プラン（500件）およびゲストモード（50件）のノート上限カウントは、表示中タブや `scope !== 'inbox'` で絞らず、認証時は `fetchActiveStorageCounts`、ゲスト時は `sitecue_guest_notes` 全体の未削除件数（Inbox 含む）で判定すること。
+- **本文段階ハイドレーション ＆ Enter 確定検索規約:** 拡張機能のノート本文は全件一括取得せず、可視範囲（先頭 `visibleLimit` 件＋ピン留め、および展開済み Favorites）のみ `fetchNoteContents`（100件チャンク）で段階取得すること。本文未取得（`content === undefined`）のカードはスケルトンを表示し編集・コピーを抑止すること。検索窓は Enter 確定（IME ガード必須）で未取得本文を補完してからフィルタリングし、一括コピーは `SHARED_LIMITS.BULK_COPY_MAX`（100件）上限ガードを適用すること。
 
 
 

@@ -57,23 +57,30 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 	},
 });
 
-// ゲストモード用ローカルストレージアダプター
-// biome-ignore lint/suspicious/noExplicitAny: guest storage returns raw array of records
-async function getLocalStorage(key: string): Promise<any[]> {
+const GUEST_TABLE_STORAGE_KEYS: Record<string, string> = {
+	sitecue_notes: "sitecue_guest_notes",
+	sitecue_domain_settings: "sitecue_guest_domain_settings",
+	sitecue_links: "sitecue_guest_links",
+};
+
+type LocalRecord = Record<string, unknown>;
+
+async function getLocalStorage(key: string): Promise<LocalRecord[]> {
 	if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
 		const res = await chrome.storage.local.get(key);
-		// biome-ignore lint/suspicious/noExplicitAny: extension storage return type mapping
-		return (res[key] as any[]) || [];
+		return (res[key] as LocalRecord[]) || [];
 	}
 	if (typeof localStorage !== "undefined") {
 		const res = localStorage.getItem(key);
-		return res ? JSON.parse(res) : [];
+		return res ? (JSON.parse(res) as LocalRecord[]) : [];
 	}
 	return [];
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: guest storage accepts raw array of records
-async function setLocalStorage(key: string, data: any[]): Promise<void> {
+async function setLocalStorage(
+	key: string,
+	data: LocalRecord[],
+): Promise<void> {
 	if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
 		await chrome.storage.local.set({ [key]: data });
 		return;
@@ -84,48 +91,94 @@ async function setLocalStorage(key: string, data: any[]): Promise<void> {
 }
 
 export const localClient = {
-	from: (table: string) => {
-		const key =
-			table === "sitecue_notes"
-				? "sitecue_guest_notes"
-				: "sitecue_guest_domain_settings";
+	rpc: async (fnName: string, params: Record<string, unknown> = {}) => {
+		if (fnName === "get_extension_note_metadatas") {
+			const rawNotes = await getLocalStorage("sitecue_guest_notes");
+			const pDomain = String(params.p_domain ?? "");
+			const pExact = String(params.p_exact ?? "");
+			const pIncludeInbox = Boolean(params.p_include_inbox);
+			const matched = rawNotes
+				.filter((n) => {
+					if ((n.deleted_at ?? null) !== null) return false;
+					if (n.scope === "draft" || (n.draft_id ?? null) !== null) {
+						return false;
+					}
+					return (
+						(n.scope === "domain" && n.url_pattern === pDomain) ||
+						(n.scope === "exact" && n.url_pattern === pExact) ||
+						(pIncludeInbox && n.scope === "inbox")
+					);
+				})
+				.sort((a, b) => {
+					const orderDiff =
+						Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0);
+					if (orderDiff !== 0) return orderDiff;
+					return (
+						new Date(String(a.created_at ?? 0)).getTime() -
+						new Date(String(b.created_at ?? 0)).getTime()
+					);
+				});
+			return { data: matched, error: null };
+		}
 
-		// 🛡️ 宣言型クエリビルダーコンテキストの生成
+		if (fnName === "get_quick_links_for_domain") {
+			const rawLinks = await getLocalStorage("sitecue_guest_links");
+			const pDomain = String(params.p_domain ?? "");
+			const matched = rawLinks
+				.filter((l) => l.domain === pDomain || l.type === "env")
+				.sort(
+					(a, b) =>
+						new Date(String(a.created_at ?? 0)).getTime() -
+						new Date(String(b.created_at ?? 0)).getTime(),
+				);
+			return { data: matched, error: null };
+		}
+
+		return { data: null, error: null };
+	},
+	from: (table: string) => {
+		const key = GUEST_TABLE_STORAGE_KEYS[table] ?? null;
 		const builder = {
 			_filters: [] as Array<{
-				type: "eq" | "not" | "in" | "is";
+				type: "eq" | "not" | "neq" | "in" | "is";
 				col: string;
-				// biome-ignore lint/suspicious/noExplicitAny: internal filter array
-				val: any;
+				val: unknown;
 			}>,
 			_limitNum: null as number | null,
-
-			select: function (_fields?: string) {
+			_expectSingle: false,
+			_countHead: false,
+			select: function (
+				_fields?: string,
+				opts?: { count?: string; head?: boolean },
+			) {
+				if (opts?.head) {
+					this._countHead = true;
+				}
 				return this;
 			},
 			or: function (_expr: string) {
 				return this;
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: mock args
-			order: function (_col: string, _opts?: any) {
+			order: function (_col: string, _opts?: Record<string, unknown>) {
 				return this;
 			},
 			limit: function (num: number) {
 				this._limitNum = num;
 				return this;
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: mock args
-			in: function (col: string, vals: any[]) {
+			in: function (col: string, vals: unknown[]) {
 				this._filters.push({ type: "in", col, val: vals });
 				return this;
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: mock args
-			eq: function (col: string, val: any) {
+			eq: function (col: string, val: unknown) {
 				this._filters.push({ type: "eq", col, val });
 				return this;
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: mock args
-			not: function (col: string, op: string, val: any) {
+			neq: function (col: string, val: unknown) {
+				this._filters.push({ type: "neq", col, val });
+				return this;
+			},
+			not: function (col: string, op: string, val: unknown) {
 				if (op === "eq") {
 					this._filters.push({ type: "not", col, val });
 				}
@@ -136,164 +189,248 @@ export const localClient = {
 				return this;
 			},
 			maybeSingle: function () {
-				return this; // thenで単一オブジェクトとして処理するためのマーカー（ダミー）
+				this._expectSingle = true;
+				return this;
 			},
 			single: function () {
-				return this; // select().single() チェーンの互換性維持
+				this._expectSingle = true;
+				return this;
 			},
-
-			// 🚀 非同期メソッドチェーンの核心：評価確定（await時）の遅延フェッチ＆消し込み
-			// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable (Promise)
-			// biome-ignore lint/suspicious/noExplicitAny: then handler types
-			then: function (onfulfilled: any) {
-				const promise = getLocalStorage(key).then(async (rawData) => {
+			// biome-ignore lint/suspicious/noThenProperty: mimicking Supabase PostgrestBuilder Thenable
+			then: function <TResult>(
+				onfulfilled?: (value: {
+					data: unknown;
+					count?: number;
+					error: null;
+				}) => TResult | PromiseLike<TResult>,
+			) {
+				const promise = (
+					key ? getLocalStorage(key) : Promise.resolve([] as LocalRecord[])
+				).then((rawData) => {
 					let filteredData = [...rawData];
-
-					// 1. 蓄積された全フィルター条件をアトミックに一括実行 (.eq().eq().not() の完全貫通)
 					for (const filter of this._filters) {
 						if (filter.type === "eq") {
 							filteredData = filteredData.filter(
-								// biome-ignore lint/suspicious/noExplicitAny: dynamic key mapping
-								(item: any) => item[filter.col] === filter.val,
+								(item) => item[filter.col] === filter.val,
 							);
-						} else if (filter.type === "not") {
+						} else if (filter.type === "not" || filter.type === "neq") {
 							filteredData = filteredData.filter(
-								// biome-ignore lint/suspicious/noExplicitAny: dynamic key mapping
-								(item: any) => item[filter.col] !== filter.val,
+								(item) => item[filter.col] !== filter.val,
 							);
 						} else if (filter.type === "in") {
 							filteredData = filteredData.filter(
-								// biome-ignore lint/suspicious/noExplicitAny: dynamic key mapping
-								(item: any) =>
+								(item) =>
 									Array.isArray(filter.val) &&
 									filter.val.includes(item[filter.col]),
 							);
 						} else if (filter.type === "is") {
 							filteredData = filteredData.filter(
-								// biome-ignore lint/suspicious/noExplicitAny: dynamic key mapping
-								(item: any) => (item[filter.col] ?? null) === filter.val,
+								(item) => (item[filter.col] ?? null) === filter.val,
 							);
 						}
 					}
-
-					// 2. リミット制限の適用
+					if (this._countHead) {
+						return {
+							data: null,
+							count: filteredData.length,
+							error: null,
+						};
+					}
 					if (this._limitNum !== null) {
 						filteredData = filteredData.slice(0, this._limitNum);
 					}
-
-					// DAL層の single() / maybeSingle() 期待値へのアダプターマッピング
-					// 判定ロジック：チェーンの末尾または判定用途に単一取得の期待がある場合
-					const hasSingleExpectation = this._filters.some(
-						(f) => f.type === "eq" && (f.col === "id" || f.col === "domain"),
-					);
-
-					// 期待されるレスポンス型 ({ data, error }) の組み立て
-					if (hasSingleExpectation && filteredData.length === 0) {
-						return { data: null, error: null };
-					}
-					if (hasSingleExpectation) {
-						return { data: filteredData[0], error: null };
+					if (this._expectSingle) {
+						return { data: filteredData[0] ?? null, error: null };
 					}
 					return { data: filteredData, error: null };
 				});
-
 				return promise.then(onfulfilled);
 			},
-
-			// ✍️ データのインサートチェーン（作成仕様）
-			// biome-ignore lint/suspicious/noExplicitAny: insert payloads
-			insert: (insertData: any) => {
-				const p = getLocalStorage(key).then(async (data) => {
-					const normalized = Array.isArray(insertData)
-						? insertData
-						: [insertData];
+			insert: (insertData: object | object[]) => {
+				const p = (
+					key ? getLocalStorage(key) : Promise.resolve([] as LocalRecord[])
+				).then(async (data) => {
+					const normalized = (
+						Array.isArray(insertData) ? insertData : [insertData]
+					) as LocalRecord[];
 					const inserted = normalized.map((item) => ({
 						...item,
 						id: item.id || crypto.randomUUID(),
+						user_id: item.user_id || "guest-user",
 						created_at: item.created_at || new Date().toISOString(),
 						updated_at: new Date().toISOString(),
 					}));
-					const nextData = [...data, ...inserted];
-					await setLocalStorage(key, nextData);
+					if (key) {
+						await setLocalStorage(key, [...data, ...inserted]);
+					}
 					return {
 						data: Array.isArray(insertData) ? inserted : inserted[0],
 						error: null,
 					};
 				});
-
 				return {
 					select: () => ({
-						single: () => p,
+						single: () =>
+							p.then((res) => ({
+								data: Array.isArray(res.data)
+									? (res.data[0] ?? null)
+									: res.data,
+								error: null,
+							})),
 					}),
-					// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable (Promise)
-					// biome-ignore lint/suspicious/noExplicitAny: then handler types
-					then: (onfulfilled: any) => p.then(onfulfilled),
+					// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable
+					then: <TResult>(
+						onfulfilled?: (value: {
+							data: unknown;
+							error: null;
+						}) => TResult | PromiseLike<TResult>,
+					) => p.then(onfulfilled),
 				};
 			},
-
-			// 📝 データのアップデートチェーン
-			// biome-ignore lint/suspicious/noExplicitAny: update payload
-			update: (updateData: any) => ({
-				// biome-ignore lint/suspicious/noExplicitAny: query args
-				eq: (col: string, val: any) => {
-					const p = getLocalStorage(key).then(async (data) => {
-						// biome-ignore lint/suspicious/noExplicitAny: database record typing
-						let updatedItem: any = null;
-						// biome-ignore lint/suspicious/noExplicitAny: database record typing
-						const nextData = data.map((item: any) => {
+			upsert: (
+				upsertData: object | object[],
+				opts?: { onConflict?: string },
+			) => {
+				const conflictCols = (opts?.onConflict ?? "id")
+					.split(",")
+					.map((c) => c.trim())
+					.filter(Boolean);
+				const p = (
+					key ? getLocalStorage(key) : Promise.resolve([] as LocalRecord[])
+				).then(async (data) => {
+					const incomingList = (
+						Array.isArray(upsertData) ? upsertData : [upsertData]
+					) as LocalRecord[];
+					const nextData = [...data];
+					const savedItems: LocalRecord[] = [];
+					const nowIso = new Date().toISOString();
+					for (const item of incomingList) {
+						const matchIdx = nextData.findIndex((existing) =>
+							conflictCols.every((col) => existing[col] === item[col]),
+						);
+						if (matchIdx >= 0) {
+							const updated: LocalRecord = {
+								...nextData[matchIdx],
+								...item,
+								updated_at: nowIso,
+							};
+							nextData[matchIdx] = updated;
+							savedItems.push(updated);
+						} else {
+							const created: LocalRecord = {
+								...item,
+								id: item.id || crypto.randomUUID(),
+								created_at: item.created_at || nowIso,
+								updated_at: nowIso,
+							};
+							nextData.push(created);
+							savedItems.push(created);
+						}
+					}
+					if (key) {
+						await setLocalStorage(key, nextData);
+					}
+					return {
+						data: Array.isArray(upsertData) ? savedItems : savedItems[0],
+						error: null,
+					};
+				});
+				return {
+					select: () => ({
+						single: () =>
+							p.then((res) => ({
+								data: Array.isArray(res.data)
+									? (res.data[0] ?? null)
+									: res.data,
+								error: null,
+							})),
+					}),
+					// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable
+					then: <TResult>(
+						onfulfilled?: (value: {
+							data: unknown;
+							error: null;
+						}) => TResult | PromiseLike<TResult>,
+					) => p.then(onfulfilled),
+				};
+			},
+			update: (updateData: object) => ({
+				eq: (col: string, val: unknown) => {
+					const p = (
+						key ? getLocalStorage(key) : Promise.resolve([] as LocalRecord[])
+					).then(async (data) => {
+						let updatedItem: LocalRecord | null = null;
+						const nextData = data.map((item) => {
 							if (item[col] === val) {
 								updatedItem = {
 									...item,
-									...updateData,
+									...(updateData as LocalRecord),
 									updated_at: new Date().toISOString(),
 								};
 								return updatedItem;
 							}
 							return item;
 						});
-						await setLocalStorage(key, nextData);
+						if (key) {
+							await setLocalStorage(key, nextData);
+						}
 						return { data: updatedItem, error: null };
 					});
-
 					return {
 						select: () => ({
 							single: () => p,
 						}),
-						// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable (Promise)
-						// biome-ignore lint/suspicious/noExplicitAny: then handler types
-						then: (onfulfilled: any) => p.then(onfulfilled),
+						// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable
+						then: <TResult>(
+							onfulfilled?: (value: {
+								data: LocalRecord | null;
+								error: null;
+							}) => TResult | PromiseLike<TResult>,
+						) => p.then(onfulfilled),
 					};
 				},
 			}),
-
-			// 🗑️ データのデリートチェーン
 			delete: () => ({
-				// biome-ignore lint/suspicious/noExplicitAny: query args
-				eq: (col: string, val: any) => {
+				eq: (col: string, val: unknown) => {
 					const subDelete = {
-						// biome-ignore lint/suspicious/noExplicitAny: query args
-						eq: (col2: string, val2: any) => {
-							const p = getLocalStorage(key).then(async (data) => {
+						eq: (col2: string, val2: unknown) => {
+							const p = (
+								key
+									? getLocalStorage(key)
+									: Promise.resolve([] as LocalRecord[])
+							).then(async (data) => {
 								const nextData = data.filter(
-									// biome-ignore lint/suspicious/noExplicitAny: database record typing
-									(item: any) => !(item[col] === val && item[col2] === val2),
+									(item) => !(item[col] === val && item[col2] === val2),
 								);
-								await setLocalStorage(key, nextData);
+								if (key) {
+									await setLocalStorage(key, nextData);
+								}
 								return { error: null };
 							});
 							return {
-								// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable (Promise)
-								// biome-ignore lint/suspicious/noExplicitAny: then handler types
-								then: (onfulfilled: any) => p.then(onfulfilled),
+								// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable
+								then: <TResult>(
+									onfulfilled?: (value: {
+										error: null;
+									}) => TResult | PromiseLike<TResult>,
+								) => p.then(onfulfilled),
 							};
 						},
-						// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable (Promise)
-						// biome-ignore lint/suspicious/noExplicitAny: then handler types
-						then: (onfulfilled: any) => {
-							const p = getLocalStorage(key).then(async (data) => {
-								// biome-ignore lint/suspicious/noExplicitAny: database record typing
-								const nextData = data.filter((item: any) => item[col] !== val);
-								await setLocalStorage(key, nextData);
+						// biome-ignore lint/suspicious/noThenProperty: mimicking Thenable
+						then: <TResult>(
+							onfulfilled?: (value: {
+								error: null;
+							}) => TResult | PromiseLike<TResult>,
+						) => {
+							const p = (
+								key
+									? getLocalStorage(key)
+									: Promise.resolve([] as LocalRecord[])
+							).then(async (data) => {
+								const nextData = data.filter((item) => item[col] !== val);
+								if (key) {
+									await setLocalStorage(key, nextData);
+								}
 								return { error: null };
 							});
 							return p.then(onfulfilled);
@@ -303,7 +440,6 @@ export const localClient = {
 				},
 			}),
 		};
-
 		return builder;
 	},
 };

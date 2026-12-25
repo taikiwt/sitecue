@@ -1,3 +1,4 @@
+import { preserveBlankLines } from "@sitecue/shared";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
@@ -164,6 +165,8 @@ export default function MarkdownRenderer({
 		);
 	}
 
+	const processedContent = preserveBlankLines(content);
+
 	// 2. 未キャッシュの場合のみ新規パース・描画要素を構築
 	const parsedElement = (
 		<ReactMarkdown
@@ -277,7 +280,7 @@ export default function MarkdownRenderer({
 				),
 			}}
 		>
-			{content}
+			{processedContent}
 		</ReactMarkdown>
 	);
 

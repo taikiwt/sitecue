@@ -17,7 +17,6 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import TextareaAutosize from "react-textarea-autosize";
-import { useAuth } from "../hooks/useAuth";
 import { useAutoIndent } from "../hooks/useAutoIndent";
 import { useMarkdownAssist } from "../hooks/useMarkdownAssist";
 import {
@@ -32,6 +31,7 @@ export type { QuickNoteViewMode, QuickPanelTab };
 
 interface QuickPanelProps {
 	currentDomain: string | null;
+	userId: string;
 	userPlan: "free" | "pro" | "guest";
 	onAddNote: (
 		content: string,
@@ -45,6 +45,7 @@ interface QuickPanelProps {
 
 export default function QuickPanel({
 	currentDomain,
+	userId,
 	userPlan,
 	onAddNote,
 	onAppendDiary,
@@ -52,8 +53,6 @@ export default function QuickPanel({
 	onToggleMaximize,
 }: QuickPanelProps) {
 	const { t } = useTranslation();
-	const { authStatus } = useAuth();
-	const userId = authStatus.userId || "guest";
 
 	const {
 		activeSection,

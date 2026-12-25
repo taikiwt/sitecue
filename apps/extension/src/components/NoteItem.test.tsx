@@ -75,7 +75,7 @@ describe("NoteItem Component", () => {
 		// 1段ヘッダー内の各ボタンの存在表明
 		const copyButton = screen.getByTitle("Copy note");
 		const editButton = screen.getByTitle("Edit");
-		const deleteButton = screen.getByTitle("Delete");
+		const deleteButton = screen.getByTitle("Move to Trash");
 		const favoriteButton = screen.getByTitle(
 			"Add to favorites (shown across all pages)",
 		);
@@ -156,7 +156,7 @@ describe("NoteItem Component", () => {
 		expect(screen.queryByTitle("Drag to reorder")).not.toBeInTheDocument();
 		expect(screen.queryByTitle("Copy note")).not.toBeInTheDocument();
 		expect(screen.queryByTitle("Edit")).not.toBeInTheDocument();
-		expect(screen.queryByTitle("Delete")).not.toBeInTheDocument();
+		expect(screen.queryByTitle("Move to Trash")).not.toBeInTheDocument();
 	});
 
 	it("初期マウント時にcontentが空（Slim Fetching）かつ非表示（scrollHeight=0）であっても、Hydrationで長文かつis_expanded=trueが到着した際にShow lessボタンが表示され折りたためること", () => {
@@ -308,6 +308,20 @@ describe("NoteItem Component", () => {
 
 		const textarea = screen.getByRole("textbox");
 		expect(textarea).toHaveValue("Draft content preserved across tabs");
+	});
+
+	it("note.contentがundefined（本文未取得）のとき、スケルトンが表示されEditボタンとCopyボタンがdisabledになること", () => {
+		const unhydratedNote = {
+			...mockNote,
+			id: "note-unhydrated-1",
+			content: undefined,
+		} as unknown as Note;
+
+		render(<NoteItemTestWrapper note={unhydratedNote} />);
+
+		expect(screen.getByTestId("note-content-skeleton")).toBeInTheDocument();
+		expect(screen.getByTitle("Edit")).toBeDisabled();
+		expect(screen.getByTitle("Copy note")).toBeDisabled();
 	});
 });
 

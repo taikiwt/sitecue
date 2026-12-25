@@ -28,6 +28,9 @@ import NoteItem from "./NoteItem";
 import NoteSkeleton from "./NoteSkeleton";
 
 const PAGE_SIZE = 20;
+const ANIM_STAGE1_DELAY = 300;
+const ANIM_STAGE2_DURATION = 200;
+const ANIM_TOTAL_DURATION = ANIM_STAGE1_DELAY + ANIM_STAGE2_DURATION;
 
 export interface EditingDraft {
 	id: string;
@@ -59,6 +62,7 @@ interface NoteListProps {
 	showResolved?: boolean;
 	isFavoritesOpen?: boolean;
 	onToggleFavoritesOpen?: (open: boolean) => void;
+	onVisibleNoteIdsChange?: (ids: string[]) => void;
 }
 
 interface SortableWrapperProps {
@@ -112,6 +116,7 @@ function NoteList({
 	showResolved = false,
 	isFavoritesOpen: controlledFavoritesOpen,
 	onToggleFavoritesOpen,
+	onVisibleNoteIdsChange,
 }: NoteListProps) {
 	const { t } = useTranslation();
 	const [_isSorting, setIsSorting] = useState(false);
@@ -137,6 +142,29 @@ function NoteList({
 	const [resolvingNoteIds, setResolvingNoteIds] = useState<Set<string>>(
 		new Set(),
 	);
+	const [collapsingNoteIds, setCollapsingNoteIds] = useState<Set<string>>(
+		new Set(),
+	);
+	const resolveTimersRef = useRef<
+		Map<
+			string,
+			{
+				stage2: ReturnType<typeof setTimeout>;
+				commit: ReturnType<typeof setTimeout>;
+			}
+		>
+	>(new Map());
+
+	useEffect(() => {
+		const timers = resolveTimersRef.current;
+		return () => {
+			for (const timer of timers.values()) {
+				clearTimeout(timer.stage2);
+				clearTimeout(timer.commit);
+			}
+			timers.clear();
+		};
+	}, []);
 
 	const sortedAllNotes = useMemo(() => {
 		return [...notes].sort((a, b) => {
@@ -220,6 +248,23 @@ function NoteList({
 		return normalNotes.slice(0, visibleLimit);
 	}, [normalNotes, visibleLimit]);
 
+	const visibleNoteIds = useMemo(() => {
+		const ids: string[] = [];
+		if (isFavoritesOpen) {
+			for (const n of favoriteNotes) ids.push(n.id);
+		}
+		for (const n of pinnedNotes) ids.push(n.id);
+		for (const n of displayedNormalNotes) ids.push(n.id);
+		return ids;
+	}, [isFavoritesOpen, favoriteNotes, pinnedNotes, displayedNormalNotes]);
+
+	const visibleNoteIdsKey = visibleNoteIds.join(",");
+
+	useEffect(() => {
+		if (!visibleNoteIdsKey) return;
+		onVisibleNoteIdsChange?.(visibleNoteIdsKey.split(","));
+	}, [visibleNoteIdsKey, onVisibleNoteIdsChange]);
+
 	const handleDragStart = (event: DragStartEvent) => {
 		const note = notes.find((n) => n.id === event.active.id);
 		if (note) {
@@ -255,20 +300,24 @@ function NoteList({
 	const handleToggleResolved = useCallback(
 		async (id: string, currentStatus: boolean | undefined) => {
 			const willBeResolved = !currentStatus;
-
 			if (resolvingNoteIds.has(id)) return false;
-
 			if (showResolved || !willBeResolved) {
 				return await onToggleResolved(id, currentStatus);
 			}
-
 			setResolvingNoteIds((prev) => {
 				const next = new Set(prev);
 				next.add(id);
 				return next;
 			});
-
-			setTimeout(async () => {
+			const stage2Timer = setTimeout(() => {
+				setCollapsingNoteIds((prev) => {
+					const next = new Set(prev);
+					next.add(id);
+					return next;
+				});
+			}, ANIM_STAGE1_DELAY);
+			const commitTimer = setTimeout(async () => {
+				resolveTimersRef.current.delete(id);
 				try {
 					await onToggleResolved(id, currentStatus);
 				} catch (error) {
@@ -280,9 +329,18 @@ function NoteList({
 						next.delete(id);
 						return next;
 					});
+					setCollapsingNoteIds((current) => {
+						if (!current.has(id)) return current;
+						const next = new Set(current);
+						next.delete(id);
+						return next;
+					});
 				}
-			}, 500);
-
+			}, ANIM_TOTAL_DURATION);
+			resolveTimersRef.current.set(id, {
+				stage2: stage2Timer,
+				commit: commitTimer,
+			});
 			return true;
 		},
 		[resolvingNoteIds, showResolved, onToggleResolved],
@@ -408,31 +466,51 @@ function NoteList({
 		);
 	}
 
-	const renderItem = (note: Note, isFavorite: boolean) => {
+	const renderItem = (note: Note, isFavorite: boolean, isLast: boolean) => {
 		const isResolving = resolvingNoteIds.has(note.id);
+		const isCollapsing = collapsingNoteIds.has(note.id);
+		const basePaddingClass = isLast ? "pb-0" : "pb-3";
 		return (
 			<SortableNoteItemWrapper key={note.id} note={note}>
 				{({ setNodeRef, style: sortableStyle, attributes, listeners }) => (
 					<div ref={setNodeRef} style={sortableStyle}>
-						<NoteItem
-							note={note}
-							currentFullUrl={currentFullUrl}
-							isFavoriteList={isFavorite}
-							isEditing={note.id === editingNoteId}
-							onRequestEdit={handleRequestEdit}
-							onSetIsEditDirty={setIsEditDirty}
-							editingDraft={editingNoteId === note.id ? editingDraft : null}
-							onDraftChange={handleDraftChange}
-							onUpdate={onUpdate}
-							onDelete={onDelete}
-							onToggleResolved={handleToggleResolved}
-							onToggleFavorite={onToggleFavorite}
-							onTogglePinned={onTogglePinned}
-							onToggleExpansion={onToggleExpansion}
-							isResolving={isResolving}
-							sortableAttributes={attributes}
-							sortableListeners={listeners}
-						/>
+						<div
+							data-testid={
+								isResolving ? `resolving-wrapper-${note.id}` : undefined
+							}
+							className={
+								isResolving
+									? `grid transition-[grid-template-rows,padding-bottom] duration-200 ease-in ${
+											isCollapsing
+												? "grid-rows-[0fr] pb-0"
+												: `grid-rows-[1fr] ${basePaddingClass}`
+										}`
+									: basePaddingClass
+							}
+						>
+							<div className={isResolving ? "min-h-0 overflow-hidden" : ""}>
+								<NoteItem
+									note={note}
+									currentFullUrl={currentFullUrl}
+									isFavoriteList={isFavorite}
+									isEditing={note.id === editingNoteId}
+									onRequestEdit={handleRequestEdit}
+									onSetIsEditDirty={setIsEditDirty}
+									editingDraft={editingNoteId === note.id ? editingDraft : null}
+									onDraftChange={handleDraftChange}
+									onUpdate={onUpdate}
+									onDelete={onDelete}
+									onToggleResolved={handleToggleResolved}
+									onToggleFavorite={onToggleFavorite}
+									onTogglePinned={onTogglePinned}
+									onToggleExpansion={onToggleExpansion}
+									isResolving={isResolving}
+									isCollapsing={isCollapsing}
+									sortableAttributes={attributes}
+									sortableListeners={listeners}
+								/>
+							</div>
+						</div>
 					</div>
 				)}
 			</SortableNoteItemWrapper>
@@ -471,8 +549,10 @@ function NoteList({
 								items={favoriteNotes.map((n) => n.id)}
 								strategy={verticalListSortingStrategy}
 							>
-								<div className="space-y-3">
-									{favoriteNotes.map((note) => renderItem(note, true))}
+								<div>
+									{favoriteNotes.map((note, idx) =>
+										renderItem(note, true, idx === favoriteNotes.length - 1),
+									)}
 								</div>
 							</SortableContext>
 						</div>
@@ -494,8 +574,10 @@ function NoteList({
 							items={pinnedNotes.map((n) => n.id)}
 							strategy={verticalListSortingStrategy}
 						>
-							<div className="space-y-3">
-								{pinnedNotes.map((note) => renderItem(note, false))}
+							<div>
+								{pinnedNotes.map((note, idx) =>
+									renderItem(note, false, idx === pinnedNotes.length - 1),
+								)}
 							</div>
 						</SortableContext>
 					</div>
@@ -513,8 +595,14 @@ function NoteList({
 							items={displayedNormalNotes.map((n) => n.id)}
 							strategy={verticalListSortingStrategy}
 						>
-							<div className="space-y-3">
-								{displayedNormalNotes.map((note) => renderItem(note, false))}
+							<div>
+								{displayedNormalNotes.map((note, idx) =>
+									renderItem(
+										note,
+										false,
+										idx === displayedNormalNotes.length - 1,
+									),
+								)}
 							</div>
 						</SortableContext>
 						{displayedNormalNotes.length < normalNotes.length && (

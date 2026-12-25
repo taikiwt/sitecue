@@ -60,3 +60,23 @@ export interface SitecueProfileBase {
 	polar_customer_id: string | null;
 	polar_subscription_id: string | null;
 }
+
+export interface SitecueDomainSettingBase {
+	id: string;
+	user_id: string;
+	domain: string;
+	label: string | null;
+	color: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface SitecueLinkBase {
+	id: string;
+	user_id: string;
+	domain: string;
+	target_url: string;
+	label: string;
+	type: string;
+	created_at: string;
+}

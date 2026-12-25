@@ -33,6 +33,7 @@
 		"tooltipAlert": "Filter by Alert",
 		"tooltipIdea": "Filter by Idea",
 		"searchPlaceholder": "Search...",
+		"submitSearch": "Search (Enter)",
 		"clearSearch": "Clear search",
 		"toggleResolved": "Show/Hide Resolved Notes",
 		"toggleFilters": "Toggle filters and search",
@@ -148,6 +149,8 @@
 		"openCopyMenuAria": "Open copy options menu",
 		"copyAsText": "Copy as Text",
 		"copyAsJson": "Copy as JSON",
+		"bulkCopyLimitNotice": "Bulk copy is limited to {{max}} notes (currently {{count}}). Filter your list to copy.",
+		"bulkCopyPreparing": "Preparing...",
 		"unsavedDiaryChanges": "You have unsaved diary changes. Are you sure you want to discard them?",
 		"guestLimitWarning": "Note storage limit approaching ({{count}}/50).\nPlease sign in to enjoy unlimited cloud sync.",
 		"diaryTitle": "Diary",
@@ -170,7 +173,8 @@
 		"movedToTrash": "Moved to Trash",
 		"restore": "Restore",
 		"restoreNoteFailed": "Failed to restore note",
-		"restoreLimitReached": "Cannot restore: 500-note limit reached."
+		"restoreLimitReached": "Cannot restore: 500-note limit reached.",
+		"noteLimitReached": "Note storage limit reached (500 notes). Please free up space or upgrade to Pro."
 	},
 	"help": {
 		"title": "Guide & Shortcuts",
