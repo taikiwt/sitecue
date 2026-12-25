@@ -1,29 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-
-export function sanitizeNextPath(
-	rawNext: string | null,
-	origin: string,
-): string {
-	if (!rawNext) return "/";
-	const trimmed = rawNext.trim();
-	if (
-		!trimmed.startsWith("/") ||
-		trimmed.startsWith("//") ||
-		trimmed.startsWith("/\\")
-	) {
-		return "/";
-	}
-	try {
-		const resolved = new URL(trimmed, origin);
-		if (resolved.origin !== origin) {
-			return "/";
-		}
-		return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-	} catch {
-		return "/";
-	}
-}
+import { sanitizeNextPath } from "./sanitize";
 
 export async function GET(request: Request) {
 	const requestUrl = new URL(request.url);

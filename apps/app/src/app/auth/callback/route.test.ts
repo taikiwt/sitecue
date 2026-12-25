@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GET, sanitizeNextPath } from "./route";
+import { GET } from "./route";
+import { sanitizeNextPath } from "./sanitize";
 
 const mockExchangeCodeForSession = vi.fn();
 vi.mock("@/utils/supabase/server", () => ({
