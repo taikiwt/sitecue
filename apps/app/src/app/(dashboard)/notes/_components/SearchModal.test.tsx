@@ -18,9 +18,12 @@ vi.mock("@/hooks/useNotesQuery", () => ({
 	useFetchNoteContents: () => ({ mutate: mockFetchNoteContents }),
 }));
 
-const mockFetchDiaries = vi.fn(() => ({ data: [] as unknown[] }));
+const mockFetchDiaries = vi.fn((_options?: { enabled?: boolean }) => ({
+	data: [] as unknown[],
+}));
 vi.mock("@/hooks/useDiariesQuery", () => ({
-	useFetchDiaries: () => mockFetchDiaries(),
+	useFetchDiaries: (options?: { enabled?: boolean }) =>
+		mockFetchDiaries(options),
 	useAppendDiary: () => ({ mutate: vi.fn() }),
 	useUpdateDiary: () => ({ mutate: vi.fn() }),
 }));
@@ -454,5 +457,28 @@ describe("SearchModal Context Jump", () => {
 				"/notes?view=diaries&year=2026&month=06&date=2026-06-27",
 			);
 		});
+	});
+
+	it("モーダル閉鎖中は useFetchDiaries({ enabled: false }) で取得を抑止し、開放時のみ enabled: true を渡すこと", () => {
+		mockSearchNotes.mockReturnValue({
+			data: { notes: [], drafts: [] },
+			isLoading: false,
+		});
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const { rerender } = render(
+			<QueryClientProvider client={queryClient}>
+				<SearchModal isOpen={false} onClose={vi.fn()} />
+			</QueryClientProvider>,
+		);
+		expect(mockFetchDiaries).toHaveBeenCalledWith({ enabled: false });
+
+		rerender(
+			<QueryClientProvider client={queryClient}>
+				<SearchModal isOpen={true} onClose={vi.fn()} />
+			</QueryClientProvider>,
+		);
+		expect(mockFetchDiaries).toHaveBeenCalledWith({ enabled: true });
 	});
 });

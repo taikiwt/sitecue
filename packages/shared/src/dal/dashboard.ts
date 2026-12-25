@@ -94,85 +94,42 @@ export function getTodayFocusMeta(
 	};
 }
 
+type DashboardActivityRpcResult = {
+	todayTotal?: number;
+	noteCount7d?: number;
+	draftCount7d?: number;
+	recentNotes?: DashboardActivityData["recentNotes"];
+	recentDrafts?: DashboardActivityData["recentDrafts"];
+	notes7d?: DashboardActivityData["notes7d"];
+	drafts7d?: DashboardActivityData["drafts7d"];
+};
+
 export async function fetchDashboardActivityData(
 	supabase: SupabaseClient,
 	userId: string,
 ): Promise<DashboardActivityData> {
 	const meta = getTodayFocusMeta();
-	const startOfDayTime = new Date(meta.startOfDay).getTime();
-
 	const sevenDaysAgo = new Date();
 	sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 	const dateStr = sevenDaysAgo.toISOString();
 
-	const [{ data: notes7dData }, { data: drafts7dData }] = await Promise.all([
-		supabase
-			.from("sitecue_notes")
-			.select(
-				"id, content, is_resolved, scope, url_pattern, created_at, note_type",
-			)
-			.eq("user_id", userId)
-			.neq("scope", "draft")
-			.is("deleted_at", null)
-			.gte("created_at", dateStr)
-			.order("created_at", { ascending: false }),
-		supabase
-			.from("sitecue_drafts")
-			.select("id, title, content, created_at")
-			.eq("user_id", userId)
-			.is("deleted_at", null)
-			.gte("created_at", dateStr)
-			.order("created_at", { ascending: false }),
-	]);
+	const { data, error } = await supabase.rpc("get_dashboard_activity", {
+		p_user_id: userId,
+		p_since: dateStr,
+		p_start_of_day: meta.startOfDay,
+	});
+	if (error) throw error;
 
-	const notes7d = (notes7dData as DashboardActivityData["notes7d"]) ?? [];
-	const drafts7d = (drafts7dData as DashboardActivityData["drafts7d"]) ?? [];
-
-	const todayNotesCount = notes7d.filter(
-		(n) => new Date(n.created_at).getTime() >= startOfDayTime,
-	).length;
-	const todayDraftsCount = drafts7d.filter(
-		(d) => new Date(d.created_at).getTime() >= startOfDayTime,
-	).length;
-
-	let recentNotes: DashboardActivityData["recentNotes"] = notes7d.slice(0, 5);
-	if (notes7d.length < 5) {
-		const { data: fallbackNotes } = await supabase
-			.from("sitecue_notes")
-			.select("id, content, is_resolved, scope, url_pattern, created_at")
-			.eq("user_id", userId)
-			.neq("scope", "draft")
-			.is("deleted_at", null)
-			.order("created_at", { ascending: false })
-			.limit(5);
-		recentNotes = (fallbackNotes as DashboardActivityData["recentNotes"]) ?? [];
-	}
-
-	let recentDrafts: DashboardActivityData["recentDrafts"] = drafts7d.slice(
-		0,
-		5,
-	);
-	if (drafts7d.length < 5) {
-		const { data: fallbackDrafts } = await supabase
-			.from("sitecue_drafts")
-			.select("id, title, content, created_at")
-			.eq("user_id", userId)
-			.is("deleted_at", null)
-			.order("created_at", { ascending: false })
-			.limit(5);
-		recentDrafts =
-			(fallbackDrafts as DashboardActivityData["recentDrafts"]) ?? [];
-	}
-
+	const payload = (data as DashboardActivityRpcResult | null) ?? {};
 	return {
 		...meta,
-		todayTotal: todayNotesCount + todayDraftsCount,
-		noteCount7d: notes7d.length,
-		draftCount7d: drafts7d.length,
-		recentNotes,
-		recentDrafts,
-		notes7d,
-		drafts7d,
+		todayTotal: payload.todayTotal ?? 0,
+		noteCount7d: payload.noteCount7d ?? 0,
+		draftCount7d: payload.draftCount7d ?? 0,
+		recentNotes: payload.recentNotes ?? [],
+		recentDrafts: payload.recentDrafts ?? [],
+		notes7d: payload.notes7d ?? [],
+		drafts7d: payload.drafts7d ?? [],
 	};
 }
 

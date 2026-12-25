@@ -9,17 +9,19 @@ import {
 	updateDiaryContent,
 } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { broadcastCacheSync } from "@/hooks/useTabSync";
 import { createClient } from "@/utils/supabase/client";
 
-export function useFetchDiaries() {
+export function useFetchDiaries(options?: { enabled?: boolean }) {
+	const queryClient = useQueryClient();
+
 	return useQuery({
 		queryKey: ["diaries"],
+		enabled: options?.enabled ?? true,
 		queryFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) return [];
 			return fetchDiariesList(supabase, user.id);
 		},
@@ -41,9 +43,7 @@ export function useFetchDiaryByDate(date: string, initialData?: Diary | null) {
 		queryFn: async (): Promise<Diary | null> => {
 			if (!date) return null;
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) return null;
 			return fetchDiaryByDate(supabase, user.id, date);
 		},
@@ -65,9 +65,7 @@ export function useAppendDiary() {
 			topics?: string[];
 		}) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("Unauthenticated");
 			return appendDiaryLog(supabase, user.id, date, text, topics);
 		},
@@ -122,9 +120,7 @@ export function useUpdateDiary() {
 			topics?: string[];
 		}) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("Unauthenticated");
 			return updateDiaryContent(supabase, user.id, date, text, topics);
 		},
@@ -171,9 +167,7 @@ export function useDeleteDiary() {
 	return useMutation({
 		mutationFn: async (date: string) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("Unauthenticated");
 			return deleteDiaryEntity(supabase, user.id, date);
 		},

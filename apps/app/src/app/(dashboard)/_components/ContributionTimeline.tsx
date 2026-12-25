@@ -250,7 +250,6 @@ export function ContributionTimeline({
 															className={`truncate text-neutral-400 group-hover/item:text-neutral-500 transition-colors w-full leading-none ${
 																item.isResolved ? "line-through opacity-50" : ""
 															}`}
-															title={contentPreview}
 														>
 															{contentPreview}
 														</span>

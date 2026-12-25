@@ -1,6 +1,29 @@
 import { NextResponse } from "next/server";
-// The client you created from the Server-Side Auth instructions
 import { createClient } from "@/utils/supabase/server";
+
+export function sanitizeNextPath(
+	rawNext: string | null,
+	origin: string,
+): string {
+	if (!rawNext) return "/";
+	const trimmed = rawNext.trim();
+	if (
+		!trimmed.startsWith("/") ||
+		trimmed.startsWith("//") ||
+		trimmed.startsWith("/\\")
+	) {
+		return "/";
+	}
+	try {
+		const resolved = new URL(trimmed, origin);
+		if (resolved.origin !== origin) {
+			return "/";
+		}
+		return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+	} catch {
+		return "/";
+	}
+}
 
 export async function GET(request: Request) {
 	const requestUrl = new URL(request.url);
@@ -12,15 +35,16 @@ export async function GET(request: Request) {
 	if (requestUrl.hostname === "localhost") {
 		requestUrl.hostname = "127.0.0.1";
 	}
-
 	const code = requestUrl.searchParams.get("code");
-	const next = requestUrl.searchParams.get("next") || "/";
-
+	const safeNext = sanitizeNextPath(
+		requestUrl.searchParams.get("next"),
+		requestUrl.origin,
+	);
 	if (code) {
 		const supabase = await createClient();
 		const { error } = await supabase.auth.exchangeCodeForSession(code);
 		if (!error) {
-			return NextResponse.redirect(new URL(next, requestUrl.origin));
+			return NextResponse.redirect(new URL(safeNext, requestUrl.origin));
 		}
 		console.error(
 			"Auth error in callback:",
@@ -29,7 +53,5 @@ export async function GET(request: Request) {
 			error.status,
 		);
 	}
-
-	// return the user to an error page with instructions
 	return NextResponse.redirect(new URL("/login?error=auth", requestUrl.origin));
 }

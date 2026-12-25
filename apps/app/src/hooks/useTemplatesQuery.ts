@@ -2,6 +2,7 @@
 
 import type { Template } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { createClient } from "@/utils/supabase/client";
 
 export const TEMPLATES_QUERY_KEY = ["templates"];
@@ -29,9 +30,7 @@ export function useCreateTemplate() {
 	return useMutation({
 		mutationFn: async (newTemplate: Partial<Template>) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			const { data, error } = await supabase

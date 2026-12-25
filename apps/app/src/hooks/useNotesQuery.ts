@@ -19,6 +19,10 @@ import {
 } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Draft } from "@/app/(dashboard)/notes/types";
+import {
+	getCachedAuthUser,
+	STORAGE_COUNTS_QUERY_KEY,
+} from "@/hooks/useAuthQuery";
 import { DASHBOARD_QUERY_KEY } from "@/hooks/useDashboardQuery";
 import { broadcastCacheSync } from "@/hooks/useTabSync";
 import { createClient } from "@/utils/supabase/client";
@@ -34,9 +38,7 @@ export function useFetchNotes() {
 		staleTime: 5 * 60 * 1000, // 5分間はバックグラウンドフェッチによる上書きを防ぐ
 		queryFn: async (): Promise<Note[]> => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			const metadatas = await fetchNoteMetadatas(supabase, user.id);
@@ -68,9 +70,7 @@ export function useCreateNote() {
 	return useMutation({
 		mutationFn: async (input: CreateNoteInput) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			return await createNoteEntity(supabase, user.id, input);
@@ -117,6 +117,7 @@ export function useCreateNote() {
 			// 2. 関連キャッシュを一括バックグラウンド再検証
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(NOTES_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
 		},
@@ -224,6 +225,7 @@ export function useDeleteNote() {
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: TRASH_NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(NOTES_QUERY_KEY);
 			broadcastCacheSync(TRASH_NOTES_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
@@ -323,6 +325,7 @@ export function useDeleteNotes() {
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: TRASH_NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(NOTES_QUERY_KEY);
 			broadcastCacheSync(TRASH_NOTES_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
@@ -331,14 +334,14 @@ export function useDeleteNotes() {
 }
 
 export function useFetchTrashNotes(retentionDays: number) {
+	const queryClient = useQueryClient();
+
 	return useQuery({
 		queryKey: [...TRASH_NOTES_QUERY_KEY, retentionDays],
 		staleTime: 60 * 1000,
 		queryFn: async (): Promise<Note[]> => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			return await fetchTrashNotes(supabase, user.id, retentionDays);
@@ -365,6 +368,7 @@ export function useRestoreNote() {
 			queryClient.invalidateQueries({ queryKey: TRASH_NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(TRASH_NOTES_QUERY_KEY);
 			broadcastCacheSync(NOTES_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
@@ -400,9 +404,7 @@ export function useEmptyTrashNotes() {
 	return useMutation({
 		mutationFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 			await emptyTrashNotesEntity(supabase, user.id);
 		},

@@ -13,6 +13,10 @@ import {
 	updateDraftEntity,
 } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	getCachedAuthUser,
+	STORAGE_COUNTS_QUERY_KEY,
+} from "@/hooks/useAuthQuery";
 import { DASHBOARD_QUERY_KEY } from "@/hooks/useDashboardQuery";
 import { NOTES_QUERY_KEY } from "@/hooks/useNotesQuery";
 import { broadcastCacheSync } from "@/hooks/useTabSync";
@@ -22,14 +26,14 @@ export const DRAFTS_QUERY_KEY = ["drafts"];
 export const TRASH_DRAFTS_QUERY_KEY = ["trash-drafts"];
 
 export function useFetchDrafts(initialData?: Draft[]) {
+	const queryClient = useQueryClient();
+
 	return useQuery({
 		queryKey: DRAFTS_QUERY_KEY,
 		initialData,
 		queryFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			return await fetchDraftsList(supabase, user.id);
@@ -74,9 +78,7 @@ export function useCreateDraft() {
 	return useMutation({
 		mutationFn: async (newDraft: Partial<Draft>) => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			return await createDraftEntity(supabase, user.id, newDraft);
@@ -104,6 +106,7 @@ export function useCreateDraft() {
 			queryClient.invalidateQueries({ queryKey: DRAFTS_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(DRAFTS_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
 			broadcastCacheSync(NOTES_QUERY_KEY);
@@ -209,6 +212,7 @@ export function useDeleteDraft() {
 			queryClient.invalidateQueries({ queryKey: TRASH_DRAFTS_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(DRAFTS_QUERY_KEY);
 			broadcastCacheSync(TRASH_DRAFTS_QUERY_KEY);
 			broadcastCacheSync(DASHBOARD_QUERY_KEY);
@@ -218,14 +222,14 @@ export function useDeleteDraft() {
 }
 
 export function useFetchTrashDrafts(retentionDays: number) {
+	const queryClient = useQueryClient();
+
 	return useQuery({
 		queryKey: [...TRASH_DRAFTS_QUERY_KEY, retentionDays],
 		staleTime: 60 * 1000,
 		queryFn: async (): Promise<Draft[]> => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 
 			return await fetchTrashDrafts(supabase, user.id, retentionDays);
@@ -253,6 +257,7 @@ export function useRestoreDraft() {
 			queryClient.invalidateQueries({ queryKey: DRAFTS_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: NOTES_QUERY_KEY });
 			queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+			queryClient.invalidateQueries({ queryKey: STORAGE_COUNTS_QUERY_KEY });
 			broadcastCacheSync(TRASH_DRAFTS_QUERY_KEY);
 			broadcastCacheSync(DRAFTS_QUERY_KEY);
 			broadcastCacheSync(NOTES_QUERY_KEY);
@@ -289,9 +294,7 @@ export function useEmptyTrashDrafts() {
 	return useMutation({
 		mutationFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
 			await emptyTrashDraftsEntity(supabase, user.id);
 		},

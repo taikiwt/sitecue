@@ -1,10 +1,10 @@
 "use client";
+import { useEffect, useRef } from "react";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+export const SW_UPDATE_COOLDOWN_MS = 10 * 60 * 1000;
 
 export function ServiceWorkerRegister() {
-	const router = useRouter();
+	const lastCheckedAtRef = useRef<number>(Date.now());
 
 	useEffect(() => {
 		if (
@@ -13,31 +13,31 @@ export function ServiceWorkerRegister() {
 		) {
 			return;
 		}
-
+		lastCheckedAtRef.current = Date.now();
 		navigator.serviceWorker
 			.register("/sw.js")
 			.catch((error) => console.error("SW registration failed:", error));
 
-		const handleRefresh = async () => {
-			if (document.visibilityState === "visible") {
-				try {
-					const registration = await navigator.serviceWorker.ready;
-					await registration.update();
-				} catch (e) {
-					console.error("SW update failed:", e);
-				}
-				router.refresh();
+		const handleVisibilityChange = async () => {
+			if (document.visibilityState !== "visible") return;
+			const now = Date.now();
+			if (now - lastCheckedAtRef.current < SW_UPDATE_COOLDOWN_MS) {
+				return;
+			}
+			lastCheckedAtRef.current = now;
+			try {
+				const registration = await navigator.serviceWorker.ready;
+				await registration.update();
+			} catch (e) {
+				console.error("SW update failed:", e);
 			}
 		};
 
-		window.addEventListener("visibilitychange", handleRefresh);
-		window.addEventListener("focus", handleRefresh);
-
+		document.addEventListener("visibilitychange", handleVisibilityChange);
 		return () => {
-			window.removeEventListener("visibilitychange", handleRefresh);
-			window.removeEventListener("focus", handleRefresh);
+			document.removeEventListener("visibilitychange", handleVisibilityChange);
 		};
-	}, [router]);
+	}, []);
 
 	return null;
 }

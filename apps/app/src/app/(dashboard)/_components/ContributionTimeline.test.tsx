@@ -47,6 +47,13 @@ describe("ContributionTimeline Component", () => {
 		expect(screen.getByText("Captured Notes")).toBeInTheDocument();
 		expect(screen.getByText("Created Drafts")).toBeInTheDocument();
 		expect(screen.getByText("Sample Note Content")).toBeInTheDocument();
+		expect(screen.getByText("Sample Note Content")).not.toHaveAttribute(
+			"title",
+		);
+		expect(screen.getByText("github.com")).toHaveAttribute(
+			"title",
+			"github.com",
+		);
 		expect(screen.getByText("Sample Draft Title")).toBeInTheDocument();
 	});
 });

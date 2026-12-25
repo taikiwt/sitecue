@@ -1,7 +1,6 @@
 "use client";
-
-import { fetchOrResetUserProfile, SHARED_LIMITS } from "@sitecue/shared";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { SHARED_LIMITS } from "@sitecue/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	Activity,
 	CircleHelp,
@@ -14,7 +13,7 @@ import {
 	User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CustomLink as Link } from "@/components/ui/custom-link";
@@ -23,8 +22,11 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { useFetchDrafts } from "@/hooks/useDraftsQuery";
-import { useFetchNotes } from "@/hooks/useNotesQuery";
+import {
+	useAuthUser,
+	useStorageCounts,
+	useUserProfile,
+} from "@/hooks/useAuthQuery";
 import { cn } from "@/lib/utils";
 import { setUserLanguage } from "@/locales/i18n";
 import { useUserStore } from "@/store/useUserStore";
@@ -44,33 +46,18 @@ export function UserMenu({
 	const { t, i18n } = useTranslation();
 	const currentLang = i18n.language.startsWith("ja") ? "ja" : "en";
 	const router = useRouter();
-	const supabase = createClient();
-	const [user, setUser] = useState<SupabaseUser | null>(null);
+	const queryClient = useQueryClient();
 	const [isMenuOpen, setIsMenuOpen] = useState(false);
 	const { aiUsageCount, plan, setUserData, openPaywall } = useUserStore();
-	const { data: notes = [] } = useFetchNotes();
-	const { data: drafts = [] } = useFetchDrafts();
-
-	useEffect(() => {
-		const getUserAndProfile = async () => {
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
-			setUser(user);
-
-			if (user) {
-				// DAL 経由で Lazy Reset 判定を含むプロフィール情報を取得
-				const profileData = await fetchOrResetUserProfile(supabase, user.id);
-				if (profileData) {
-					setUserData(profileData.ai_usage_count, profileData.plan);
-				}
-			}
-		};
-		getUserAndProfile();
-	}, [supabase, setUserData]);
+	const { data: user } = useAuthUser();
+	useUserProfile();
+	const { data: storageCounts } = useStorageCounts(isMenuOpen);
 
 	const handleSignOut = async () => {
+		const supabase = createClient();
 		await supabase.auth.signOut();
+		queryClient.clear();
+		setUserData(0, "free");
 		router.push("/login");
 		router.refresh();
 	};
@@ -78,6 +65,8 @@ export function UserMenu({
 	if (!user) return null;
 
 	const { AI_LIMIT, NOTES_LIMIT, DRAFTS_LIMIT } = SHARED_LIMITS;
+	const notesCount = storageCounts?.notesCount ?? 0;
+	const draftsCount = storageCounts?.draftsCount ?? 0;
 
 	return (
 		<Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -248,14 +237,14 @@ export function UserMenu({
 					})()}
 				</div>
 
-				{notes.length >= NOTES_LIMIT.WARNING_THRESHOLD && (
+				{notesCount >= NOTES_LIMIT.WARNING_THRESHOLD && (
 					<div className="px-3 py-2 mb-1 border-b border-base-border/50">
 						<p className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-1 flex items-center gap-1">
 							<Activity className="w-3 h-3" aria-hidden="true" />
 							{t("userMenu.noteStorage")}
 						</p>
 						<p className="text-sm text-amber-700">
-							{notes.length} / {NOTES_LIMIT.MAX_FREE}
+							{notesCount} / {NOTES_LIMIT.MAX_FREE}
 							<span className="text-[10px] font-normal text-amber-500 ml-1">
 								{t("common.notes")}
 							</span>
@@ -263,14 +252,14 @@ export function UserMenu({
 					</div>
 				)}
 
-				{drafts.length >= DRAFTS_LIMIT.WARNING_THRESHOLD && (
+				{draftsCount >= DRAFTS_LIMIT.WARNING_THRESHOLD && (
 					<div className="px-3 py-2 mb-1 border-b border-base-border/50">
 						<p className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-1 flex items-center gap-1">
 							<Activity className="w-3 h-3" aria-hidden="true" />
 							{t("userMenu.draftStorage")}
 						</p>
 						<p className="text-sm text-amber-700">
-							{drafts.length} / {DRAFTS_LIMIT.MAX_FREE}
+							{draftsCount} / {DRAFTS_LIMIT.MAX_FREE}
 							<span className="text-[10px] font-normal text-amber-500 ml-1">
 								{t("common.drafts")}
 							</span>
