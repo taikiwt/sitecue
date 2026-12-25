@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useEffect, useMemo } from "react";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
 import { useFetchDiaries } from "@/hooks/useDiariesQuery";
-import { useFetchDrafts } from "@/hooks/useDraftsQuery";
+import { useFetchDraft, useFetchDrafts } from "@/hooks/useDraftsQuery";
 import { useFetchNoteContents, useFetchNotes } from "@/hooks/useNotesQuery";
 import { groupNotes } from "@/store/useNotesStore";
 import type { Draft, Note, SearchParams } from "../types";
@@ -75,11 +75,8 @@ export function NotesContainer() {
 		return notes.find((n) => n.id === params.noteId);
 	}, [notes, params.noteId]);
 
-	const selectedDraft = useMemo(
-		() =>
-			params.draftId ? drafts.find((d) => d.id === params.draftId) : undefined,
-		[drafts, params.draftId],
-	);
+	const { data: selectedDraft, isLoading: isSelectedDraftLoading } =
+		useFetchDraft(params.draftId);
 
 	// クエリデータの準備完了状態（対象ビューに必要なデータが準備できているか判定）
 	// 💡 キャッシュデータが存在する場合は isLoading によるブロッキングをスキップし、手元データを0ms最優先描画する
@@ -296,7 +293,11 @@ export function NotesContainer() {
 						note={selectedNote}
 						draft={selectedDraft}
 						isNewNote={isNewNote}
-						isLoading={isNotesLoading || isDraftsLoading}
+						isLoading={
+							isNotesLoading ||
+							isDraftsLoading ||
+							(Boolean(params.draftId) && isSelectedDraftLoading)
+						}
 					/>
 				</Suspense>
 			}

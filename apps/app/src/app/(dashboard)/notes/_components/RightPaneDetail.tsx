@@ -24,6 +24,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import {
 	memo,
+	Suspense,
 	useDeferredValue,
 	useEffect,
 	useMemo,
@@ -58,7 +59,7 @@ import {
 } from "@/components/ui/popover";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useDeleteDiary, useFetchDiaries } from "@/hooks/useDiariesQuery";
+import { useDeleteDiary, useFetchDiaryByDate } from "@/hooks/useDiariesQuery";
 import { useDeleteDraft } from "@/hooks/useDraftsQuery";
 import {
 	useCreateNote,
@@ -114,8 +115,11 @@ export function RightPaneDetail({
 		viewParam || (domainParam && domainParam !== "inbox" ? "domains" : "inbox");
 
 	const selectedDate = searchParams.get("date");
-	const { data: diaries = [] } = useFetchDiaries();
-	const diary = diaries.find((d) => d.date === selectedDate);
+	const isDiaryRoute = currentView === "diaries" && Boolean(selectedDate);
+	const { data: fetchedDiary, isLoading: isDiaryLoading } = useFetchDiaryByDate(
+		isDiaryRoute ? (selectedDate ?? "") : "",
+	);
+	const diary = fetchedDiary ?? undefined;
 	const [isEditing, setIsEditing] = useState(false);
 	const editorContainerRef = useRef<HTMLDivElement>(null);
 	const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -305,7 +309,7 @@ export function RightPaneDetail({
 		!note &&
 		!draft &&
 		!isNewNote &&
-		!(currentView === "diaries" && diary)
+		!(isDiaryRoute && (isDiaryLoading || diary))
 	) {
 		return (
 			<div className="flex-1 flex flex-col items-center justify-center bg-base-bg text-gray-400 p-8">
@@ -615,9 +619,24 @@ export function RightPaneDetail({
 		</div>
 	);
 
-	// ② 日記コンテキスト（view === "diaries" かつ diary が存在するときのみ許容）
-	if (currentView === "diaries" && diary) {
-		const formattedDiaryDate = formatDiaryFullDate(diary.date, i18n.language);
+	// ② 日記コンテキスト（view === "diaries" かつ date が指定され、読み込み中または diary が存在するとき）
+	if (isDiaryRoute && (isDiaryLoading || diary)) {
+		const targetDiaryDate = diary?.date ?? selectedDate ?? "";
+		const formattedDiaryDate = formatDiaryFullDate(
+			targetDiaryDate,
+			i18n.language,
+		);
+		const diaryContentSkeleton = (
+			<div
+				className="space-y-4 animate-pulse py-2"
+				data-testid="diary-detail-skeleton"
+			>
+				<div className="h-4 bg-base-surface/80 rounded w-3/4" />
+				<div className="h-4 bg-base-surface/60 rounded w-1/2" />
+				<div className="h-4 bg-base-surface/40 rounded w-5/6" />
+				<div className="h-4 bg-base-surface/30 rounded w-2/3" />
+			</div>
+		);
 
 		return (
 			<div className="flex-1 flex flex-col h-full bg-base-bg overflow-hidden">
@@ -628,16 +647,18 @@ export function RightPaneDetail({
 							<h2 className="text-xl font-bold text-action leading-tight">
 								{formattedDiaryDate}
 							</h2>
-							<p className="text-xs text-gray-400 mt-1">
-								{t("notes.lastUpdated")}:{" "}
-								{new Date(diary.updated_at).toLocaleTimeString(
-									toIntlLocale(i18n.language),
-									{
-										hour: "2-digit",
-										minute: "2-digit",
-									},
-								)}
-							</p>
+							{diary?.updated_at && (
+								<p className="text-xs text-gray-400 mt-1">
+									{t("notes.lastUpdated")}:{" "}
+									{new Date(diary.updated_at).toLocaleTimeString(
+										toIntlLocale(i18n.language),
+										{
+											hour: "2-digit",
+											minute: "2-digit",
+										},
+									)}
+								</p>
+							)}
 						</div>
 						{inNoteSearchBar}
 					</div>
@@ -646,7 +667,7 @@ export function RightPaneDetail({
 						{/* PCサイズ（1024px以上）: HoverRevealButton をパージし、テキスト常時露出カプセルボタンへ */}
 						<div className="hidden lg:block">
 							<Button
-								onClick={() => router.push(`/diaries/${diary.date}`)}
+								onClick={() => router.push(`/diaries/${targetDiaryDate}`)}
 								type="button"
 								variant="default"
 								className="cursor-pointer shadow-sm rounded-full gap-2 px-4 py-2 bg-action text-action-text font-bold hover-safe:bg-action-hover"
@@ -658,7 +679,7 @@ export function RightPaneDetail({
 						{/* モバイル / iPad縦持ちサイズ（1023px以下）: 物理的正円アイコンボタン */}
 						<div className="block lg:hidden">
 							<Button
-								onClick={() => router.push(`/diaries/${diary.date}`)}
+								onClick={() => router.push(`/diaries/${targetDiaryDate}`)}
 								type="button"
 								variant="default"
 								size="icon"
@@ -697,6 +718,7 @@ export function RightPaneDetail({
 												type="button"
 												variant="ghost"
 												size="sm"
+												disabled={!diary}
 												onClick={() => {
 													setIsMoreMenuOpen(false);
 													setTimeout(() => {
@@ -720,13 +742,24 @@ export function RightPaneDetail({
 					ref={diaryScrollContainerRef}
 					className="flex-1 overflow-y-auto overscroll-y-contain p-8 prose max-w-none"
 				>
-					<MemoizedDetailMarkdown
-						content={diary.content}
-						searchQuery={inNoteQuery}
-						activeMatchIndex={activeMatchIndex}
-						onMatchCountChange={setTotalMatches}
-						formatTimestamps={true}
-					/>
+					<Suspense fallback={diaryContentSkeleton}>
+						<SWRBoundary
+							key={targetDiaryDate || "diary"}
+							data={diary}
+							isLoading={isDiaryLoading}
+							fallback={diaryContentSkeleton}
+						>
+							{(resolvedDiary) => (
+								<MemoizedDetailMarkdown
+									content={resolvedDiary.content}
+									searchQuery={inNoteQuery}
+									activeMatchIndex={activeMatchIndex}
+									onMatchCountChange={setTotalMatches}
+									formatTimestamps={true}
+								/>
+							)}
+						</SWRBoundary>
+					</Suspense>
 				</div>
 				{deleteAlertDialog}
 			</div>

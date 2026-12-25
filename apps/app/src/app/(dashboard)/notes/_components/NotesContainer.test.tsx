@@ -26,8 +26,14 @@ vi.mock("@/hooks/useNotesQuery", () => ({
 	useFetchNoteContents: vi.fn(() => ({ mutate: mockFetchContentMutate })),
 }));
 
+const mockFetchDraft = vi.fn((_id?: string) => ({
+	data: undefined,
+	isLoading: false,
+}));
+
 vi.mock("@/hooks/useDraftsQuery", () => ({
 	useFetchDrafts: () => mockDraftsResult,
+	useFetchDraft: (id?: string) => mockFetchDraft(id),
 }));
 
 vi.mock("@/hooks/useDiariesQuery", () => ({
@@ -398,6 +404,25 @@ describe("NotesContainer - exact=all All Notes Integration", () => {
 			expect(mockFetchContentMutate).toHaveBeenCalledWith([
 				"unhydrated-selected-note",
 			]);
+		});
+	});
+
+	it("draftId 指定時に useFetchDraft でドラフト詳細を個別取得すること", async () => {
+		mockFetchDraft.mockClear();
+		vi.mocked(useSearchParams).mockReturnValue(
+			new URLSearchParams(
+				"?view=drafts&draftId=draft-1",
+			) as unknown as ReturnType<typeof useSearchParams>,
+		);
+		vi.mocked(useFetchNotes).mockReturnValue({
+			data: [],
+			isLoading: false,
+		} as unknown as ReturnType<typeof useFetchNotes>);
+
+		render(<NotesContainer />);
+
+		await waitFor(() => {
+			expect(mockFetchDraft).toHaveBeenCalledWith("draft-1");
 		});
 	});
 });

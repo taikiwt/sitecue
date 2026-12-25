@@ -6,12 +6,23 @@ import {
 	deleteDiaryEntity,
 	fetchDiariesList,
 	fetchDiaryByDate,
+	searchDiaries,
 	updateDiaryContent,
 } from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { broadcastCacheSync } from "@/hooks/useTabSync";
 import { createClient } from "@/utils/supabase/client";
+
+export const DIARIES_SEARCH_QUERY_KEY = ["diaries-search"] as const;
+const SLIM_CONTENT_LIMIT = 200;
+
+function toSlimDiary(diary: Diary): Diary {
+	return {
+		...diary,
+		content: diary.content.slice(0, SLIM_CONTENT_LIMIT),
+	};
+}
 
 export function useFetchDiaries(options?: { enabled?: boolean }) {
 	const queryClient = useQueryClient();
@@ -34,12 +45,7 @@ export function useFetchDiaryByDate(date: string, initialData?: Diary | null) {
 	return useQuery({
 		queryKey: ["diaries", date],
 		enabled: !!date,
-		initialData: () => {
-			if (initialData) return initialData;
-			if (!date) return undefined;
-			const cachedDiaries = queryClient.getQueryData<Diary[]>(["diaries"]);
-			return cachedDiaries?.find((d) => d.date === date);
-		},
+		initialData: initialData !== undefined ? initialData : undefined,
 		queryFn: async (): Promise<Diary | null> => {
 			if (!date) return null;
 			const supabase = createClient();
@@ -70,6 +76,7 @@ export function useAppendDiary() {
 			return appendDiaryLog(supabase, user.id, date, text, topics);
 		},
 		onSuccess: (newDiary) => {
+			const slimDiary = toSlimDiary(newDiary);
 			// 1. 詳細キャッシュの明示的ハイドレーション
 			queryClient.setQueryData<Diary | null>(
 				["diaries", newDiary.date],
@@ -86,9 +93,9 @@ export function useAppendDiary() {
 					if (Array.isArray(old)) {
 						const exists = old.some((d) => d.date === newDiary.date);
 						if (exists) {
-							return old.map((d) => (d.date === newDiary.date ? newDiary : d));
+							return old.map((d) => (d.date === newDiary.date ? slimDiary : d));
 						}
-						return [newDiary, ...old].sort((a, b) =>
+						return [slimDiary, ...old].sort((a, b) =>
 							b.date.localeCompare(a.date),
 						);
 					}
@@ -101,6 +108,7 @@ export function useAppendDiary() {
 					return old;
 				},
 			);
+			queryClient.invalidateQueries({ queryKey: DIARIES_SEARCH_QUERY_KEY });
 			broadcastCacheSync(["diaries"]);
 		},
 	});
@@ -125,6 +133,7 @@ export function useUpdateDiary() {
 			return updateDiaryContent(supabase, user.id, date, text, topics);
 		},
 		onSuccess: (newDiary) => {
+			const slimDiary = toSlimDiary(newDiary);
 			// 1. 詳細キャッシュの明示的ハイドレーション
 			queryClient.setQueryData<Diary | null>(
 				["diaries", newDiary.date],
@@ -141,9 +150,9 @@ export function useUpdateDiary() {
 					if (Array.isArray(old)) {
 						const exists = old.some((d) => d.date === newDiary.date);
 						if (exists) {
-							return old.map((d) => (d.date === newDiary.date ? newDiary : d));
+							return old.map((d) => (d.date === newDiary.date ? slimDiary : d));
 						}
-						return [newDiary, ...old].sort((a, b) =>
+						return [slimDiary, ...old].sort((a, b) =>
 							b.date.localeCompare(a.date),
 						);
 					}
@@ -156,6 +165,7 @@ export function useUpdateDiary() {
 					return old;
 				},
 			);
+			queryClient.invalidateQueries({ queryKey: DIARIES_SEARCH_QUERY_KEY });
 			broadcastCacheSync(["diaries"]);
 		},
 	});
@@ -190,7 +200,25 @@ export function useDeleteDiary() {
 				},
 			);
 			queryClient.invalidateQueries({ queryKey: ["diaries"] });
+			queryClient.invalidateQueries({ queryKey: DIARIES_SEARCH_QUERY_KEY });
 			broadcastCacheSync(["diaries"]);
+		},
+	});
+}
+
+export function useSearchDiaries(
+	q?: string,
+	options: { enabled?: boolean } = {},
+) {
+	const trimmed = q?.trim() ?? "";
+	return useQuery({
+		queryKey: [...DIARIES_SEARCH_QUERY_KEY, trimmed],
+		enabled: Boolean(trimmed) && (options.enabled ?? true),
+		staleTime: 5 * 60 * 1000,
+		queryFn: async (): Promise<Diary[]> => {
+			if (!trimmed) return [];
+			const supabase = createClient();
+			return searchDiaries(supabase, trimmed);
 		},
 	});
 }

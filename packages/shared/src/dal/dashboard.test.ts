@@ -6,15 +6,16 @@ import {
 } from "./dashboard";
 
 describe("getTodayFocusMeta", () => {
-	it("指定した日時からJST基準の今日の日付メタ情報を正しく算出すること", () => {
-		const fixedDate = new Date("2026-08-11T03:00:00Z"); // JST 12:00
-		const meta = getTodayFocusMeta(fixedDate);
+	it("指定した日時からローカルタイムゾーン基準の今日の日付メタ情報と UTC startOfDay を算出すること", () => {
+		const fixedDate = new Date(2026, 7, 11, 12, 34, 56); // ローカル 2026-08-11 12:34:56
+		const expectedStartOfDay = new Date(2026, 7, 11, 0, 0, 0, 0).toISOString();
+		const meta = getTodayFocusMeta(fixedDate, "en");
 
 		expect(meta.todayStr).toBe("2026-08-11");
 		expect(meta.currentYear).toBe("2026");
 		expect(meta.currentMonth).toBe("08");
 		expect(meta.dayNumStr).toBe("11");
-		expect(meta.startOfDay).toBe("2026-08-11T00:00:00+09:00");
+		expect(meta.startOfDay).toBe(expectedStartOfDay);
 	});
 });
 
@@ -81,7 +82,7 @@ describe("fetchDashboardActivityData & fetchDashboardOverviewData DAL", () => {
 			p_user_id: "user-123",
 			p_since: expect.any(String),
 			p_start_of_day: expect.stringMatching(
-				/^\d{4}-\d{2}-\d{2}T00:00:00\+09:00$/,
+				/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
 			),
 		});
 		expect(result.todayTotal).toBe(3);

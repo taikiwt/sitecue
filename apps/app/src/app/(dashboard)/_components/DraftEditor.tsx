@@ -187,30 +187,6 @@ export default function DraftEditor({
 	}, [draftId]);
 	const targetDraftId = savedDraftId || activeDraft?.id;
 
-	const hasHydratedInitialRef = useRef(Boolean(activeDraft || activeTemplate));
-
-	useEffect(() => {
-		if (savedDraftId || hasHydratedInitialRef.current) {
-			return;
-		}
-		if (activeDraft || activeTemplate) {
-			hasHydratedInitialRef.current = true;
-			const initialContent =
-				activeDraft?.content || activeTemplate?.boilerplate || "";
-			const initialTitle = activeDraft?.title || "";
-			const initialSlug = (activeDraft?.metadata?.slug as string) || "";
-
-			setSavedState({
-				content: initialContent,
-				title: initialTitle,
-				slug: initialSlug,
-			});
-			setContent((prev) => (!prev ? initialContent : prev));
-			setTitle((prev) => (!prev ? initialTitle : prev));
-			setSlug((prev) => (!prev ? initialSlug : prev));
-		}
-	}, [activeDraft, activeTemplate, savedDraftId]);
-
 	const [hasUnsavedNotesChanges, setHasUnsavedNotesChanges] = useState(false);
 
 	// State for Self Review
@@ -232,11 +208,68 @@ export default function DraftEditor({
 		historyIndex,
 		historyLength,
 		pushToHistory,
+		resetHistory,
 		handleUndo: undoHistory,
 		handleRedo: redoHistory,
 	} = useDraftHistory(
 		activeDraft?.content || activeTemplate?.boilerplate || "",
 	);
+
+	const hydratedKeyRef = useRef<string | null>(
+		initialDraft
+			? `draft:${initialDraft.id}`
+			: template
+				? `template:${template.id}`
+				: null,
+	);
+
+	useEffect(() => {
+		if (draftId) {
+			if (
+				activeDraft &&
+				activeDraft.id === draftId &&
+				hydratedKeyRef.current !== `draft:${activeDraft.id}`
+			) {
+				hydratedKeyRef.current = `draft:${activeDraft.id}`;
+				const initialContent = activeDraft.content || "";
+				const initialTitle = activeDraft.title || "";
+				const initialSlug = (activeDraft.metadata?.slug as string) || "";
+				setSavedState({
+					content: initialContent,
+					title: initialTitle,
+					slug: initialSlug,
+				});
+				setContent(initialContent);
+				setTitle(initialTitle);
+				setSlug(initialSlug);
+				setSavedDraftMeta({
+					createdAt: activeDraft.created_at ?? null,
+					updatedAt: activeDraft.updated_at ?? null,
+				});
+				resetHistory(initialContent);
+			}
+			return;
+		}
+		if (
+			!savedDraftId &&
+			activeTemplate &&
+			hydratedKeyRef.current !== `template:${activeTemplate.id}`
+		) {
+			hydratedKeyRef.current = `template:${activeTemplate.id}`;
+			const initialContent = activeTemplate.boilerplate || "";
+			setSavedState((prev) => ({
+				...prev,
+				content: initialContent,
+			}));
+			setContent((prev) => {
+				if (!prev) {
+					resetHistory(initialContent);
+					return initialContent;
+				}
+				return prev;
+			});
+		}
+	}, [draftId, activeDraft, activeTemplate, savedDraftId, resetHistory]);
 
 	const {
 		isWeaving,

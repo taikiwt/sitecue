@@ -199,8 +199,13 @@ isOneToOne: false
 "get_dashboard_domain_activity":
 { Args: { "p_limit"?: number,"p_user_id": string }; Returns: Json
                            },
+"get_diaries_list_slim":
+{ Args: { "p_user_id": string }; Returns: {
+              "content": string,"created_at": string,"date": string,"topics": (string)[],"updated_at": string,"user_id": string
+            }[]
+                           },
 "get_drafts_by_date":
-{ Args: { "p_date": string,"p_user_id": string }; Returns: {
+{ Args: { "p_date": string,"p_end_at"?: string,"p_start_at"?: string,"p_user_id": string }; Returns: {
               "content": string | null,
 "created_at": string,
 "deleted_at": string | null,
@@ -218,6 +223,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"get_drafts_list_slim":
+{ Args: { "p_user_id": string }; Returns: {
+              "content": string,"created_at": string,"deleted_at": string,"id": string,"metadata": Json,"tags": (string)[],"template_id": string,"title": string,"updated_at": string,"user_id": string
+            }[]
+                           },
 "get_matching_active_note_count":
 { Args: { "p_domain": string,"p_exact": string }; Returns: number
                            },
@@ -247,7 +257,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "get_notes_by_date":
-{ Args: { "p_date": string,"p_user_id": string }; Returns: {
+{ Args: { "p_date": string,"p_end_at"?: string,"p_start_at"?: string,"p_user_id": string }; Returns: {
               "content": string,
 "created_at": string,
 "deleted_at": string | null,
@@ -271,6 +281,11 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"search_diaries":
+{ Args: { "search_query": string }; Returns: {
+              "content": string,"created_at": string,"date": string,"topics": (string)[],"updated_at": string,"user_id": string
+            }[]
+                           },
 "search_drafts":
 { Args: { "search_query": string }; Returns: {
               "content": string | null,

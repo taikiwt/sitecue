@@ -80,7 +80,8 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 		date,
 		initialDiary,
 	);
-	const activeDiary = fetchedDiary ?? initialDiary ?? null;
+	const resolvedDiary =
+		fetchedDiary !== undefined ? fetchedDiary : initialDiary;
 
 	const router = useRouter();
 	const { plan, openPaywall } = useUserStore();
@@ -107,24 +108,30 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 		"idle",
 	);
 
-	const [savedContent, setSavedContent] = useState(activeDiary?.content || "");
+	const [savedContent, setSavedContent] = useState(
+		resolvedDiary?.content || "",
+	);
 	const [savedTopics, setSavedTopics] = useState<string[]>(
-		activeDiary?.topics || [],
+		resolvedDiary?.topics || [],
 	);
 
 	const [content, setContent] = useState(savedContent);
 	const [topics, setTopics] = useState<string[]>(savedTopics);
+	const hydratedDateRef = useRef<string | null>(
+		initialDiary !== undefined ? date : null,
+	);
 
 	useEffect(() => {
-		if (activeDiary) {
-			setSavedContent(activeDiary.content || "");
-			setSavedTopics(activeDiary.topics || []);
-			setContent((prev) => (!prev ? activeDiary.content || "" : prev));
-			setTopics((prev) =>
-				prev.length === 0 ? activeDiary.topics || [] : prev,
-			);
-		}
-	}, [activeDiary]);
+		if (resolvedDiary === undefined) return;
+		if (hydratedDateRef.current === date) return;
+		hydratedDateRef.current = date;
+		const nextContent = resolvedDiary?.content || "";
+		const nextTopics = resolvedDiary?.topics || [];
+		setSavedContent(nextContent);
+		setSavedTopics(nextTopics);
+		setContent((prev) => (!prev ? nextContent : prev));
+		setTopics((prev) => (prev.length === 0 ? nextTopics : prev));
+	}, [resolvedDiary, date]);
 
 	const [newTopic, setNewTopic] = useState("");
 	const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -507,8 +514,8 @@ export function DiaryStudioClient({ initialDiary, date }: Props) {
 								}
 							>
 								<SWRBoundary
-									data={activeDiary}
-									isLoading={isDiaryLoading && !activeDiary}
+									data={resolvedDiary}
+									isLoading={isDiaryLoading && resolvedDiary === undefined}
 									fallback={
 										<div className="h-64 animate-pulse rounded-xl bg-neutral-100/50 border border-neutral-200" />
 									}

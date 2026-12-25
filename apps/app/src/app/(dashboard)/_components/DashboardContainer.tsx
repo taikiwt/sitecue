@@ -7,7 +7,7 @@ import {
 	getTodayFocusMeta,
 } from "@sitecue/shared";
 import { Activity, CalendarDays, Edit3, FileText, Layers } from "lucide-react";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CustomLink, CustomLink as Link } from "@/components/ui/custom-link";
 import { SWRBoundary } from "@/components/ui/swr-boundary";
@@ -345,7 +345,12 @@ function ActivityLogSlot({
 export function DashboardContainer() {
 	const { t, i18n } = useTranslation();
 	const currentLang = i18n.language.startsWith("ja") ? "ja" : "en";
-	const todayMeta = getTodayFocusMeta(new Date(), currentLang);
+	const [todayMeta, setTodayMeta] = useState(() =>
+		getTodayFocusMeta(new Date(), currentLang),
+	);
+	useEffect(() => {
+		setTodayMeta(getTodayFocusMeta(new Date(), currentLang));
+	}, [currentLang]);
 	const { data: activityData, isLoading: isActivityLoading } =
 		useFetchDashboardActivity();
 	const { data: domainsData, isLoading: isDomainsLoading } =
@@ -376,15 +381,24 @@ export function DashboardContainer() {
 									className="relative w-24 h-28 md:w-20 md:h-24 lg:w-28 lg:h-32 bg-white dark:bg-neutral-900 rounded-xl shadow-lg border border-base-border/60 overflow-hidden flex flex-col items-center select-none shrink-0 hover:scale-102 transition-transform cursor-pointer group/box"
 									href={`/diaries/${todayMeta.todayStr}`}
 								>
-									<div className="w-full bg-action py-1 text-center text-[9px] font-bold tracking-wider text-white font-mono">
+									<div
+										suppressHydrationWarning
+										className="w-full bg-action py-1 text-center text-[9px] font-bold tracking-wider text-white font-mono"
+									>
 										{todayMeta.monthYearStr}
 									</div>
 									<div className="flex-1 flex items-center justify-center">
-										<span className="text-5xl font-black tracking-tighter text-neutral-900 dark:text-neutral-100 font-mono">
+										<span
+											suppressHydrationWarning
+											className="text-5xl font-black tracking-tighter text-neutral-900 dark:text-neutral-100 font-mono"
+										>
 											{todayMeta.dayNumStr}
 										</span>
 									</div>
-									<div className="w-full text-center pb-1.5 text-[9px] font-bold tracking-widest text-neutral-400 font-mono">
+									<div
+										suppressHydrationWarning
+										className="w-full text-center pb-1.5 text-[9px] font-bold tracking-widest text-neutral-400 font-mono"
+									>
 										{todayMeta.weekdayStr}
 									</div>
 								</CustomLink>

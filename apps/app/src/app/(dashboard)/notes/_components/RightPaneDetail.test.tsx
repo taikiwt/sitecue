@@ -8,7 +8,8 @@ import { RightPaneDetail } from "./RightPaneDetail";
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 let mockSearchParams = new URLSearchParams();
-let mockDiariesData: Diary[] = [];
+let mockDiaryDetail: Diary | null | undefined = null;
+let mockIsDiaryLoading = false;
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: mockPush, replace: mockReplace }),
@@ -16,7 +17,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/hooks/useDiariesQuery", () => ({
-	useFetchDiaries: () => ({ data: mockDiariesData }),
+	useFetchDiaryByDate: (date: string) => ({
+		data: date ? mockDiaryDetail : null,
+		isLoading: date ? mockIsDiaryLoading : false,
+	}),
 	useDeleteDiary: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -510,18 +514,18 @@ describe("RightPaneDetail - Outline Popover", () => {
 
 	it("日記詳細で見出し0件・タイムスタンプのみの場合でもOutlineボタンが表示され、タイムスタンプへジャンプできること", async () => {
 		const originalSearchParams = mockSearchParams;
-		const originalDiaries = mockDiariesData;
+		const originalDiary = mockDiaryDetail;
+		const originalIsDiaryLoading = mockIsDiaryLoading;
 		mockSearchParams = new URLSearchParams("?view=diaries&date=2026-11-06");
-		mockDiariesData = [
-			{
-				user_id: "u1",
-				date: "2026-11-06",
-				content: "[03:15]\n深夜メモ\n\n[17:44]\n夕方の記録",
-				topics: [],
-				created_at: "2026-11-06T03:15:00Z",
-				updated_at: "2026-11-06T17:44:00Z",
-			},
-		];
+		mockDiaryDetail = {
+			user_id: "u1",
+			date: "2026-11-06",
+			content: "[03:15]\n深夜メモ\n\n[17:44]\n夕方の記録",
+			topics: [],
+			created_at: "2026-11-06T03:15:00Z",
+			updated_at: "2026-11-06T17:44:00Z",
+		};
+		mockIsDiaryLoading = false;
 
 		try {
 			const { container } = render(<RightPaneDetail />);
@@ -545,7 +549,33 @@ describe("RightPaneDetail - Outline Popover", () => {
 			});
 		} finally {
 			mockSearchParams = originalSearchParams;
-			mockDiariesData = originalDiaries;
+			mockDiaryDetail = originalDiary;
+			mockIsDiaryLoading = originalIsDiaryLoading;
+		}
+	});
+
+	it("日記詳細の読み込み中でもヘッダーを0msで露出しつつ本文スロットにスケルトンを表示すること", () => {
+		const originalSearchParams = mockSearchParams;
+		const originalDiary = mockDiaryDetail;
+		const originalIsDiaryLoading = mockIsDiaryLoading;
+		mockSearchParams = new URLSearchParams("?view=diaries&date=2026-11-06");
+		mockDiaryDetail = undefined;
+		mockIsDiaryLoading = true;
+
+		try {
+			render(<RightPaneDetail />);
+
+			expect(screen.getByTestId("diary-detail-skeleton")).toBeInTheDocument();
+			expect(
+				screen.getAllByRole("button", { name: /Open Studio/i })[0],
+			).toBeInTheDocument();
+			expect(
+				screen.getByPlaceholderText("Find in note..."),
+			).toBeInTheDocument();
+		} finally {
+			mockSearchParams = originalSearchParams;
+			mockDiaryDetail = originalDiary;
+			mockIsDiaryLoading = originalIsDiaryLoading;
 		}
 	});
 });

@@ -179,4 +179,18 @@ describe("GlobalNewNoteDialog Component", () => {
 		expect(textarea.className).not.toContain("transform-gpu");
 		expect(textarea.className).not.toContain("[overflow-wrap:anywhere]");
 	});
+
+	it("Daily Diaryモードで Edit in Diary Studio をクリックした際、ローカル日付の /diaries/YYYY-MM-DD へ遷移すること", () => {
+		vi.setSystemTime(new Date(2026, 11, 25, 0, 30, 0));
+		useLayoutStore.getState().openGlobalNewModal("diary");
+
+		renderWithProviders(<GlobalNewNoteDialog />);
+
+		const studioBtn = screen.getByRole("button", {
+			name: "Edit in Diary Studio",
+		});
+		fireEvent.click(studioBtn);
+
+		expect(mockPush).toHaveBeenCalledWith("/diaries/2026-12-25");
+	});
 });

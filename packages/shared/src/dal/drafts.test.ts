@@ -10,24 +10,16 @@ import {
 } from "./drafts";
 
 describe("Shared DAL: drafts", () => {
-	it("fetchDraftsListが論理削除済みを除外して更新日時降順で取得すること", async () => {
+	it("fetchDraftsListが get_drafts_list_slim RPC を正しい userId で呼び出して取得すること", async () => {
 		const mockData = [{ id: "draft-1", title: "Draft 1", deleted_at: null }];
-		const mockOrder = vi
-			.fn()
-			.mockResolvedValue({ data: mockData, error: null });
-		const mockIs = vi.fn().mockReturnValue({ order: mockOrder });
-		const mockEq = vi.fn().mockReturnValue({ is: mockIs });
-		const mockSelect = vi.fn().mockReturnValue({ eq: mockEq });
-		const mockFrom = vi.fn().mockReturnValue({ select: mockSelect });
-		const supabase = { from: mockFrom } as unknown as SupabaseClient;
+		const mockRpc = vi.fn().mockResolvedValue({ data: mockData, error: null });
+		const supabase = { rpc: mockRpc } as unknown as SupabaseClient;
 
 		const res = await fetchDraftsList(supabase, "user-1");
 
-		expect(mockFrom).toHaveBeenCalledWith("sitecue_drafts");
-		expect(mockSelect).toHaveBeenCalledWith("*");
-		expect(mockEq).toHaveBeenCalledWith("user_id", "user-1");
-		expect(mockIs).toHaveBeenCalledWith("deleted_at", null);
-		expect(mockOrder).toHaveBeenCalledWith("updated_at", { ascending: false });
+		expect(mockRpc).toHaveBeenCalledWith("get_drafts_list_slim", {
+			p_user_id: "user-1",
+		});
 		expect(res).toEqual(mockData);
 	});
 

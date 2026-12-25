@@ -1,17 +1,13 @@
 "use client";
 
-import {
-	buildNoteContextHref,
-	type Diary,
-	normalizeUrlForGrouping,
-} from "@sitecue/shared";
+import { buildNoteContextHref, normalizeUrlForGrouping } from "@sitecue/shared";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogOverlay } from "@/components/ui/dialog";
 import { SearchInputBase } from "@/components/ui/search-input-base";
-import { useFetchDiaries } from "@/hooks/useDiariesQuery";
+import { useSearchDiaries } from "@/hooks/useDiariesQuery";
 import { useFetchNoteContents, useSearchNotes } from "@/hooks/useNotesQuery";
 import { formatDiaryDayLabel, toIntlLocale } from "@/lib/dateFormat";
 import type { Note } from "../types";
@@ -26,9 +22,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 	const router = useRouter();
 	const [inputValue, setInputValue] = useState("");
 	const [searchQuery, setSearchQuery] = useState("");
-	const { data = { notes: [], drafts: [] }, isLoading } =
+	const { data = { notes: [], drafts: [] }, isLoading: isNotesLoading } =
 		useSearchNotes(searchQuery);
-	const { data: diariesData = [] } = useFetchDiaries({ enabled: isOpen });
+	const { data: searchedDiaries = [], isLoading: isDiariesLoading } =
+		useSearchDiaries(searchQuery, { enabled: isOpen });
+	const isLoading = isNotesLoading || isDiariesLoading;
 	const { mutate: fetchContents } = useFetchNoteContents();
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -67,7 +65,6 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 		const domains = new Set<string>();
 		const pages = new Set<string>();
 		const notes: Note[] = [];
-		const diaries: Diary[] = [];
 
 		data.notes.forEach((note) => {
 			if (
@@ -100,28 +97,14 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 			}
 		});
 
-		if (searchQuery) {
-			const q = searchQuery.toLowerCase();
-			diariesData.forEach((diary) => {
-				const contentMatch = diary.content?.toLowerCase().includes(q);
-				const dateMatch = diary.date?.toLowerCase().includes(q);
-				const topicsMatch = diary.topics?.some((t) =>
-					t.toLowerCase().includes(q),
-				);
-				if (contentMatch || dateMatch || topicsMatch) {
-					diaries.push(diary);
-				}
-			});
-		}
-
 		return {
 			domains: Array.from(domains),
 			pages: Array.from(pages),
 			notes,
 			drafts: data.drafts,
-			diaries,
+			diaries: searchQuery ? searchedDiaries : [],
 		};
-	}, [data, diariesData, searchQuery]);
+	}, [data, searchedDiaries, searchQuery]);
 
 	// Fetch contents for search results to show snippets
 	useEffect(() => {
