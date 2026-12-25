@@ -1,6 +1,11 @@
 "use client";
-
-import type { Template } from "@sitecue/shared";
+import {
+	createTemplateEntity,
+	deleteTemplateEntity,
+	fetchTemplatesList,
+	type Template,
+	updateTemplateEntity,
+} from "@sitecue/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { createClient } from "@/utils/supabase/client";
@@ -13,37 +18,19 @@ export function useFetchTemplates(initialData?: Template[]) {
 		initialData,
 		queryFn: async () => {
 			const supabase = createClient();
-			const { data, error } = await supabase
-				.from("sitecue_templates")
-				.select("*")
-				.order("created_at", { ascending: true });
-
-			if (error) throw error;
-			return (data as Template[]) || [];
+			return await fetchTemplatesList(supabase);
 		},
 	});
 }
 
 export function useCreateTemplate() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: async (newTemplate: Partial<Template>) => {
 			const supabase = createClient();
 			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) throw new Error("User not authenticated");
-
-			const { data, error } = await supabase
-				.from("sitecue_templates")
-				.insert({
-					...newTemplate,
-					user_id: user.id,
-				})
-				.select()
-				.single();
-
-			if (error) throw error;
-			return data as Template;
+			return await createTemplateEntity(supabase, user.id, newTemplate);
 		},
 		onSuccess: (newTemplate) => {
 			queryClient.setQueriesData<Template[]>(
@@ -60,7 +47,6 @@ export function useCreateTemplate() {
 
 export function useUpdateTemplate() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: async ({
 			id,
@@ -70,15 +56,7 @@ export function useUpdateTemplate() {
 			updates: Partial<Template>;
 		}) => {
 			const supabase = createClient();
-			const { data, error } = await supabase
-				.from("sitecue_templates")
-				.update(updates)
-				.eq("id", id)
-				.select()
-				.single();
-
-			if (error) throw error;
-			return data as Template;
+			return await updateTemplateEntity(supabase, id, updates);
 		},
 		onSuccess: (updatedTemplate) => {
 			queryClient.setQueriesData<Template[]>(
@@ -97,17 +75,10 @@ export function useUpdateTemplate() {
 
 export function useDeleteTemplate() {
 	const queryClient = useQueryClient();
-
 	return useMutation({
 		mutationFn: async (id: string) => {
 			const supabase = createClient();
-			const { error } = await supabase
-				.from("sitecue_templates")
-				.delete()
-				.eq("id", id);
-
-			if (error) throw error;
-			return id;
+			return await deleteTemplateEntity(supabase, id);
 		},
 		onSuccess: (deletedId) => {
 			queryClient.setQueriesData<Template[]>(

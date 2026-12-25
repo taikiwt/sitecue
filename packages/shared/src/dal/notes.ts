@@ -597,3 +597,36 @@ export async function searchMaterialNotes(
 	if (error) throw error;
 	return (data as Note[]) || [];
 }
+
+/**
+ * 指定ドラフトに紐づくレビューノート一覧を取得する（論理削除除外）
+ */
+export async function fetchDraftReviewNotes(
+	supabase: SupabaseClient,
+	draftId: string,
+): Promise<Note[]> {
+	const { data, error } = await supabase
+		.from("sitecue_notes")
+		.select("*")
+		.eq("draft_id", draftId)
+		.is("deleted_at", null)
+		.order("created_at", { ascending: false });
+	if (error) throw error;
+	return (data as Note[]) || [];
+}
+
+/**
+ * 複数ノートを一括 Upsert する（Draft Studio のレビューノート一括保存用）
+ */
+export async function upsertNotesEntity(
+	supabase: SupabaseClient,
+	notes: Partial<Note>[],
+): Promise<Note[]> {
+	if (notes.length === 0) return [];
+	const { data, error } = await supabase
+		.from("sitecue_notes")
+		.upsert(notes)
+		.select();
+	if (error) throw error;
+	return (data as Note[]) || [];
+}
