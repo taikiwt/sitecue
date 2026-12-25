@@ -44,10 +44,19 @@ export function useDraftHistory(initialContent: string) {
 		return null;
 	}, []);
 
+	const resetHistory = useCallback((initialValue: string) => {
+		const nextHistory = [initialValue];
+		historyRef.current = nextHistory;
+		historyIndexRef.current = 0;
+		setHistory(nextHistory);
+		setHistoryIndex(0);
+	}, []);
+
 	return {
 		historyIndex,
 		historyLength: history.length,
 		pushToHistory,
+		resetHistory,
 		handleUndo,
 		handleRedo,
 	};

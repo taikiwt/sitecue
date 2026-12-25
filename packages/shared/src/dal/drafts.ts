@@ -5,13 +5,9 @@ export async function fetchDraftsList(
 	supabase: SupabaseClient,
 	userId: string,
 ): Promise<Draft[]> {
-	const { data, error } = await supabase
-		.from("sitecue_drafts")
-		.select("*")
-		.eq("user_id", userId)
-		.is("deleted_at", null)
-		.order("updated_at", { ascending: false });
-
+	const { data, error } = await supabase.rpc("get_drafts_list_slim", {
+		p_user_id: userId,
+	});
 	if (error) throw error;
 	return (data as Draft[]) || [];
 }

@@ -24,6 +24,16 @@ import { createClient } from "@/utils/supabase/client";
 
 export const DRAFTS_QUERY_KEY = ["drafts"];
 export const TRASH_DRAFTS_QUERY_KEY = ["trash-drafts"];
+const SLIM_CONTENT_LIMIT = 200;
+
+function toSlimDraft(draft: Draft): Draft {
+	return {
+		...draft,
+		content: draft.content
+			? draft.content.slice(0, SLIM_CONTENT_LIMIT)
+			: draft.content,
+	};
+}
 
 export function useFetchDrafts(initialData?: Draft[]) {
 	const queryClient = useQueryClient();
@@ -42,27 +52,10 @@ export function useFetchDrafts(initialData?: Draft[]) {
 }
 
 export function useFetchDraft(id?: string, initialData?: Draft) {
-	const queryClient = useQueryClient();
-
 	return useQuery({
 		queryKey: [...DRAFTS_QUERY_KEY, id],
 		enabled: !!id,
-		initialData: () => {
-			if (initialData) return initialData;
-			if (!id) return undefined;
-			const cached = queryClient.getQueryData<
-				Draft[] | { drafts: Draft[]; notes: unknown[] }
-			>(DRAFTS_QUERY_KEY);
-
-			if (!cached) return undefined;
-			if (Array.isArray(cached)) {
-				return cached.find((d) => d.id === id);
-			}
-			if ("drafts" in cached && Array.isArray(cached.drafts)) {
-				return cached.drafts.find((d) => d.id === id);
-			}
-			return undefined;
-		},
+		initialData,
 		queryFn: async (): Promise<Draft | undefined> => {
 			if (!id) return undefined;
 			const supabase = createClient();
@@ -84,19 +77,20 @@ export function useCreateDraft() {
 			return await createDraftEntity(supabase, user.id, newDraft);
 		},
 		onSuccess: (newDraft) => {
+			const slimDraft = toSlimDraft(newDraft);
 			queryClient.setQueryData([...DRAFTS_QUERY_KEY, newDraft.id], newDraft);
 			queryClient.setQueriesData<
 				Draft[] | { drafts: Draft[]; notes: unknown[] }
 			>({ queryKey: DRAFTS_QUERY_KEY }, (old) => {
-				if (!old) return [newDraft];
+				if (!old) return [slimDraft];
 				if (Array.isArray(old)) {
-					return [newDraft, ...old.filter((d) => d.id !== newDraft.id)];
+					return [slimDraft, ...old.filter((d) => d.id !== newDraft.id)];
 				}
 				if ("drafts" in old) {
 					return {
 						...old,
 						drafts: [
-							newDraft,
+							slimDraft,
 							...old.drafts.filter((d) => d.id !== newDraft.id),
 						],
 					};
@@ -129,6 +123,7 @@ export function useUpdateDraft() {
 			return await updateDraftEntity(supabase, id, updates);
 		},
 		onSuccess: (updatedDraft) => {
+			const slimDraft = toSlimDraft(updatedDraft);
 			queryClient.setQueryData(
 				[...DRAFTS_QUERY_KEY, updatedDraft.id],
 				updatedDraft,
@@ -138,13 +133,13 @@ export function useUpdateDraft() {
 			>({ queryKey: DRAFTS_QUERY_KEY }, (old) => {
 				if (!old) return old;
 				if (Array.isArray(old)) {
-					return old.map((d) => (d.id === updatedDraft.id ? updatedDraft : d));
+					return old.map((d) => (d.id === updatedDraft.id ? slimDraft : d));
 				}
 				if ("drafts" in old) {
 					return {
 						...old,
 						drafts: old.drafts.map((d) =>
-							d.id === updatedDraft.id ? updatedDraft : d,
+							d.id === updatedDraft.id ? slimDraft : d,
 						),
 					};
 				}

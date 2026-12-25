@@ -1,6 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { appendDiaryLog, deleteDiaryEntity, fetchNotesByDate } from "./diaries";
+import {
+	appendDiaryLog,
+	deleteDiaryEntity,
+	fetchDiariesList,
+	fetchDraftsByDate,
+	fetchNotesByDate,
+	getLocalDateUtcRange,
+	searchDiaries,
+} from "./diaries";
 
 describe("Shared Diaries DAL: appendDiaryLog", () => {
 	it("初回入力時にタイムスタンプ [HH:MM] が正しく先頭に添えられて保存されること", async () => {
@@ -149,11 +157,75 @@ describe("Shared Diaries DAL: appendDiaryLog", () => {
 
 		const result = await fetchNotesByDate(mockSupabase, "user-1", "2026-12-24");
 
+		const expectedRange = getLocalDateUtcRange("2026-12-24");
 		expect(mockRpc).toHaveBeenCalledWith("get_notes_by_date", {
 			p_user_id: "user-1",
 			p_date: "2026-12-24",
+			p_start_at: expectedRange?.startAt,
+			p_end_at: expectedRange?.endAt,
 		});
 		expect(result).toHaveLength(1);
 		expect(result[0]?.id).toBe("normal-note-1");
+	});
+
+	it("getLocalDateUtcRange が有効な日付から24時間境界（ローカル00:00〜翌00:00のUTC ISO）を算出し、不正な日付は null を返すこと", () => {
+		const range = getLocalDateUtcRange("2026-12-25");
+		expect(range).toEqual({
+			startAt: new Date(2026, 11, 25, 0, 0, 0, 0).toISOString(),
+			endAt: new Date(2026, 11, 26, 0, 0, 0, 0).toISOString(),
+		});
+		expect(getLocalDateUtcRange("2026-02-31")).toBeNull();
+		expect(getLocalDateUtcRange("invalid")).toBeNull();
+	});
+
+	it("fetchDraftsByDate が UTC 範囲パラメータ付きで get_drafts_by_date RPC を呼び出すこと", async () => {
+		const mockRpc = vi.fn().mockResolvedValue({
+			data: [{ id: "d-1", title: "Daily Draft" }],
+			error: null,
+		});
+		const supabase = { rpc: mockRpc } as unknown as SupabaseClient;
+		const expectedRange = getLocalDateUtcRange("2026-12-25");
+
+		const res = await fetchDraftsByDate(supabase, "user-1", "2026-12-25");
+
+		expect(mockRpc).toHaveBeenCalledWith("get_drafts_by_date", {
+			p_user_id: "user-1",
+			p_date: "2026-12-25",
+			p_start_at: expectedRange?.startAt,
+			p_end_at: expectedRange?.endAt,
+		});
+		expect(res).toHaveLength(1);
+	});
+
+	it("fetchDiariesList が get_diaries_list_slim RPC を呼び出すこと", async () => {
+		const mockRpc = vi.fn().mockResolvedValue({
+			data: [{ date: "2026-12-25", content: "Slim diary" }],
+			error: null,
+		});
+		const supabase = { rpc: mockRpc } as unknown as SupabaseClient;
+
+		const res = await fetchDiariesList(supabase, "user-1");
+
+		expect(mockRpc).toHaveBeenCalledWith("get_diaries_list_slim", {
+			p_user_id: "user-1",
+		});
+		expect(res).toHaveLength(1);
+	});
+
+	it("searchDiaries が空文字で早期リターンし、非空時に search_diaries RPC を呼び出すこと", async () => {
+		const mockRpc = vi.fn().mockResolvedValue({
+			data: [{ date: "2026-12-25", content: "Matched diary" }],
+			error: null,
+		});
+		const supabase = { rpc: mockRpc } as unknown as SupabaseClient;
+
+		expect(await searchDiaries(supabase, "   ")).toEqual([]);
+		expect(mockRpc).not.toHaveBeenCalled();
+
+		const res = await searchDiaries(supabase, " Matched ");
+		expect(mockRpc).toHaveBeenCalledWith("search_diaries", {
+			search_query: "Matched",
+		});
+		expect(res).toHaveLength(1);
 	});
 });

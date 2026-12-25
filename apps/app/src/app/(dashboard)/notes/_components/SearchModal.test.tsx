@@ -18,12 +18,15 @@ vi.mock("@/hooks/useNotesQuery", () => ({
 	useFetchNoteContents: () => ({ mutate: mockFetchNoteContents }),
 }));
 
-const mockFetchDiaries = vi.fn((_options?: { enabled?: boolean }) => ({
-	data: [] as unknown[],
-}));
+const mockSearchDiaries = vi.fn(
+	(_q?: string, _options?: { enabled?: boolean }) => ({
+		data: [] as unknown[],
+		isLoading: false,
+	}),
+);
 vi.mock("@/hooks/useDiariesQuery", () => ({
-	useFetchDiaries: (options?: { enabled?: boolean }) =>
-		mockFetchDiaries(options),
+	useSearchDiaries: (q?: string, options?: { enabled?: boolean }) =>
+		mockSearchDiaries(q, options),
 	useAppendDiary: () => ({ mutate: vi.fn() }),
 	useUpdateDiary: () => ({ mutate: vi.fn() }),
 }));
@@ -31,6 +34,10 @@ vi.mock("@/hooks/useDiariesQuery", () => ({
 describe("SearchModal Context Jump", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockSearchDiaries.mockReturnValue({
+			data: [],
+			isLoading: false,
+		});
 	});
 
 	it("should navigate to exact domain and set noteId when an exact note is clicked", async () => {
@@ -412,7 +419,7 @@ describe("SearchModal Context Jump", () => {
 			data: { notes: [], drafts: [] },
 			isLoading: false,
 		});
-		mockFetchDiaries.mockReturnValue({
+		mockSearchDiaries.mockReturnValue({
 			data: [
 				{
 					user_id: "user-1",
@@ -423,6 +430,7 @@ describe("SearchModal Context Jump", () => {
 					updated_at: new Date().toISOString(),
 				},
 			],
+			isLoading: false,
 		});
 
 		const queryClient = new QueryClient({
@@ -459,7 +467,7 @@ describe("SearchModal Context Jump", () => {
 		});
 	});
 
-	it("モーダル閉鎖中は useFetchDiaries({ enabled: false }) で取得を抑止し、開放時のみ enabled: true を渡すこと", () => {
+	it("モーダル閉鎖中は useSearchDiaries に enabled: false を渡し、開放時も検索確定前は空文字を渡すこと", () => {
 		mockSearchNotes.mockReturnValue({
 			data: { notes: [], drafts: [] },
 			isLoading: false,
@@ -472,13 +480,13 @@ describe("SearchModal Context Jump", () => {
 				<SearchModal isOpen={false} onClose={vi.fn()} />
 			</QueryClientProvider>,
 		);
-		expect(mockFetchDiaries).toHaveBeenCalledWith({ enabled: false });
+		expect(mockSearchDiaries).toHaveBeenCalledWith("", { enabled: false });
 
 		rerender(
 			<QueryClientProvider client={queryClient}>
 				<SearchModal isOpen={true} onClose={vi.fn()} />
 			</QueryClientProvider>,
 		);
-		expect(mockFetchDiaries).toHaveBeenCalledWith({ enabled: true });
+		expect(mockSearchDiaries).toHaveBeenCalledWith("", { enabled: true });
 	});
 });

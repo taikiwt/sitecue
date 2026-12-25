@@ -475,6 +475,33 @@ $_$;
 
 ALTER FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer) OWNER TO "postgres";
 
+
+CREATE OR REPLACE FUNCTION "public"."get_diaries_list_slim"("p_user_id" "uuid") RETURNS TABLE("user_id" "uuid", "date" "date", "content" "text", "topics" "text"[], "created_at" timestamp with time zone, "updated_at" timestamp with time zone)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    di.user_id,
+    di.date,
+    left(di.content, 200) AS content,
+    di.topics,
+    di.created_at,
+    di.updated_at
+  FROM public.sitecue_diaries di
+  WHERE di.user_id = p_user_id
+  ORDER BY di.date DESC;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."get_diaries_list_slim"("p_user_id" "uuid") OWNER TO "postgres";
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -498,7 +525,7 @@ CREATE TABLE IF NOT EXISTS "public"."sitecue_drafts" (
 ALTER TABLE "public"."sitecue_drafts" OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") RETURNS SETOF "public"."sitecue_drafts"
+CREATE OR REPLACE FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_end_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS SETOF "public"."sitecue_drafts"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -511,13 +538,56 @@ BEGIN
   SELECT * FROM public.sitecue_drafts
   WHERE user_id = p_user_id
     AND deleted_at IS NULL
-    AND (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+    AND (
+      (
+        p_start_at IS NOT NULL
+        AND p_end_at IS NOT NULL
+        AND updated_at >= p_start_at
+        AND updated_at < p_end_at
+      )
+      OR (
+        (p_start_at IS NULL OR p_end_at IS NULL)
+        AND (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+      )
+    )
   ORDER BY updated_at ASC;
 END;
 $$;
 
 
-ALTER FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") OWNER TO "postgres";
+ALTER FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."get_drafts_list_slim"("p_user_id" "uuid") RETURNS TABLE("id" "uuid", "user_id" "uuid", "title" "text", "content" "text", "created_at" timestamp with time zone, "updated_at" timestamp with time zone, "metadata" "jsonb", "template_id" "uuid", "tags" "text"[], "deleted_at" timestamp with time zone)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    d.id,
+    d.user_id,
+    d.title,
+    left(d.content, 200) AS content,
+    d.created_at,
+    d.updated_at,
+    d.metadata,
+    d.template_id,
+    d.tags,
+    d.deleted_at
+  FROM public.sitecue_drafts d
+  WHERE d.user_id = p_user_id
+    AND d.deleted_at IS NULL
+  ORDER BY d.updated_at DESC;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."get_drafts_list_slim"("p_user_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_matching_active_note_count"("p_domain" "text", "p_exact" "text") RETURNS integer
@@ -578,7 +648,7 @@ $$;
 ALTER FUNCTION "public"."get_matching_notes"("p_domain" "text", "p_exact" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") RETURNS SETOF "public"."sitecue_notes"
+CREATE OR REPLACE FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_end_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS SETOF "public"."sitecue_notes"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -594,15 +664,28 @@ BEGIN
     AND scope <> 'draft'
     AND draft_id IS NULL
     AND (
-      (timezone('Asia/Tokyo', created_at)::date)::text = p_date
-      OR (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+      (
+        p_start_at IS NOT NULL
+        AND p_end_at IS NOT NULL
+        AND (
+          (created_at >= p_start_at AND created_at < p_end_at)
+          OR (updated_at >= p_start_at AND updated_at < p_end_at)
+        )
+      )
+      OR (
+        (p_start_at IS NULL OR p_end_at IS NULL)
+        AND (
+          (timezone('Asia/Tokyo', created_at)::date)::text = p_date
+          OR (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+        )
+      )
     )
   ORDER BY updated_at ASC;
 END;
 $$;
 
 
-ALTER FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") OWNER TO "postgres";
+ALTER FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."handle_new_user"() RETURNS "trigger"
@@ -646,6 +729,36 @@ $$;
 
 
 ALTER FUNCTION "public"."handle_sitecue_notes_inbox_consistency"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."search_diaries"("search_query" "text") RETURNS TABLE("user_id" "uuid", "date" "date", "content" "text", "topics" "text"[], "created_at" timestamp with time zone, "updated_at" timestamp with time zone)
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    di.user_id,
+    di.date,
+    left(di.content, 200) AS content,
+    di.topics,
+    di.created_at,
+    di.updated_at
+  FROM public.sitecue_diaries di
+  WHERE di.content ILIKE '%' || search_query || '%'
+    OR di.date::text ILIKE '%' || search_query || '%'
+    OR EXISTS (
+      SELECT 1
+      FROM unnest(di.topics) AS topic
+      WHERE topic ILIKE '%' || search_query || '%'
+    )
+  ORDER BY di.date DESC
+  LIMIT 50;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."search_diaries"("search_query" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."search_drafts"("search_query" "text") RETURNS SETOF "public"."sitecue_drafts"
@@ -1304,15 +1417,27 @@ GRANT ALL ON FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid
 
 
 
+REVOKE ALL ON FUNCTION "public"."get_diaries_list_slim"("p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_diaries_list_slim"("p_user_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_diaries_list_slim"("p_user_id" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."sitecue_drafts" TO "anon";
 GRANT ALL ON TABLE "public"."sitecue_drafts" TO "authenticated";
 GRANT ALL ON TABLE "public"."sitecue_drafts" TO "service_role";
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") TO "service_role";
+REVOKE ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."get_drafts_list_slim"("p_user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_drafts_list_slim"("p_user_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_drafts_list_slim"("p_user_id" "uuid") TO "service_role";
 
 
 
@@ -1334,9 +1459,9 @@ GRANT ALL ON FUNCTION "public"."get_matching_notes"("p_domain" "text", "p_exact"
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") TO "service_role";
+REVOKE ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text", "p_start_at" timestamp with time zone, "p_end_at" timestamp with time zone) TO "service_role";
 
 
 
@@ -1355,6 +1480,12 @@ GRANT ALL ON FUNCTION "public"."handle_new_user_todo01"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."handle_sitecue_notes_inbox_consistency"() TO "anon";
 GRANT ALL ON FUNCTION "public"."handle_sitecue_notes_inbox_consistency"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_sitecue_notes_inbox_consistency"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."search_diaries"("search_query" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."search_diaries"("search_query" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."search_diaries"("search_query" "text") TO "service_role";
 
 
 

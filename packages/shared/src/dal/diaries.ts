@@ -57,17 +57,42 @@ export async function appendDiaryLog(
 	return data as Diary;
 }
 
+/**
+ * ローカル日付文字列 (YYYY-MM-DD) から、クライアントのローカルタイムゾーンにおける
+ * 1日の開始・終了（翌00:00:00未満）を UTC ISO 文字列ペアへ変換する。
+ */
+export function getLocalDateUtcRange(
+	dateStr: string,
+): { startAt: string; endAt: string } | null {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+	if (!match) return null;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const start = new Date(year, month - 1, day, 0, 0, 0, 0);
+	if (
+		start.getFullYear() !== year ||
+		start.getMonth() !== month - 1 ||
+		start.getDate() !== day
+	) {
+		return null;
+	}
+	const end = new Date(year, month - 1, day + 1, 0, 0, 0, 0);
+	return {
+		startAt: start.toISOString(),
+		endAt: end.toISOString(),
+	};
+}
+
 export async function fetchDiariesList(
 	supabase: SupabaseClient,
 	userId: string,
 ): Promise<Diary[]> {
-	const { data, error } = await supabase
-		.from("sitecue_diaries")
-		.select("*")
-		.eq("user_id", userId)
-		.order("date", { ascending: false });
+	const { data, error } = await supabase.rpc("get_diaries_list_slim", {
+		p_user_id: userId,
+	});
 	if (error) throw error;
-	return data as Diary[];
+	return (data as Diary[]) || [];
 }
 
 export async function fetchNotesByDate(
@@ -75,25 +100,43 @@ export async function fetchNotesByDate(
 	userId: string,
 	dateStr: string,
 ): Promise<Note[]> {
+	const range = getLocalDateUtcRange(dateStr);
 	const { data, error } = await supabase.rpc("get_notes_by_date", {
 		p_user_id: userId,
 		p_date: dateStr,
+		...(range ? { p_start_at: range.startAt, p_end_at: range.endAt } : {}),
 	});
 	if (error) throw error;
 	const notes = (data as Note[]) || [];
 	return notes.filter((note) => note.scope !== "draft" && !note.draft_id);
 }
+
 export async function fetchDraftsByDate(
 	supabase: SupabaseClient,
 	userId: string,
 	dateStr: string,
 ): Promise<Draft[]> {
+	const range = getLocalDateUtcRange(dateStr);
 	const { data, error } = await supabase.rpc("get_drafts_by_date", {
 		p_user_id: userId,
 		p_date: dateStr,
+		...(range ? { p_start_at: range.startAt, p_end_at: range.endAt } : {}),
 	});
 	if (error) throw error;
 	return (data as Draft[]) || [];
+}
+
+export async function searchDiaries(
+	supabase: SupabaseClient,
+	query: string,
+): Promise<Diary[]> {
+	const trimmed = query.trim();
+	if (!trimmed) return [];
+	const { data, error } = await supabase.rpc("search_diaries", {
+		search_query: trimmed,
+	});
+	if (error) throw error;
+	return (data as Diary[]) || [];
 }
 
 export async function updateDiaryContent(

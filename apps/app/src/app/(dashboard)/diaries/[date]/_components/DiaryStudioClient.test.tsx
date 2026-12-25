@@ -309,6 +309,63 @@ describe("DiaryStudioClient - キャッシュ型不整合修復検証", () => {
 		const updatedList = queryClient.getQueryData<Diary[]>(["diaries"]);
 		expect(updatedList?.[0]?.content).toBe("Updated Content Second Save");
 	});
+
+	it("200文字超の日記を保存した際、一覧キャッシュには先頭200文字のみ同期され詳細キャッシュには全文が保持されること", async () => {
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: { retry: false },
+			},
+		});
+
+		const initialDiary: Diary = {
+			user_id: "u1",
+			date: "2026-06-28",
+			content: "Initial Content",
+			topics: [],
+			created_at: "",
+			updated_at: "",
+		};
+
+		queryClient.setQueryData(["diaries"], [initialDiary]);
+		queryClient.setQueryData(["diaries", "2026-06-28"], initialDiary);
+
+		render(
+			React.createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				React.createElement(DiaryStudioClient, {
+					initialDiary,
+					date: "2026-06-28",
+				}),
+			),
+		);
+
+		const longContent = "L".repeat(350);
+		const editor = screen.getAllByTestId("mock-editor")[0];
+		fireEvent.change(editor, { target: { value: longContent } });
+
+		const saveBtn = screen.getAllByRole("button", { name: /^Save$/i })[0];
+		await act(async () => {
+			fireEvent.click(saveBtn);
+		});
+
+		await waitFor(() => {
+			expect(
+				screen.getAllByRole("button", { name: /Saved/i })[0],
+			).toBeInTheDocument();
+		});
+
+		const updatedDetail = queryClient.getQueryData<Diary>([
+			"diaries",
+			"2026-06-28",
+		]);
+		expect(updatedDetail?.content).toBe(longContent);
+		expect(updatedDetail?.content.length).toBe(350);
+
+		const updatedList = queryClient.getQueryData<Diary[]>(["diaries"]);
+		expect(updatedList?.[0]?.content).toBe(longContent.slice(0, 200));
+		expect(updatedList?.[0]?.content.length).toBe(200);
+	});
 });
 
 describe("DiaryStudioClient - Local Suspense Shell Protection", () => {

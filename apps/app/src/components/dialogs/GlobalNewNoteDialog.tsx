@@ -5,7 +5,7 @@ import type {
 	Note,
 	ViewScope as NoteScope,
 } from "@sitecue/shared";
-import { APP_LIMITS } from "@sitecue/shared";
+import { APP_LIMITS, getTodayFocusMeta } from "@sitecue/shared";
 import { CalendarDays, Inbox, PenTool } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -203,7 +203,7 @@ export function GlobalNewNoteDialog() {
 		handleCancel();
 		router.push(
 			mode === "diary"
-				? `/diaries/${new Date().toISOString().split("T")[0]}`
+				? `/diaries/${getTodayFocusMeta().todayStr}`
 				: "/studio/new",
 		);
 	};

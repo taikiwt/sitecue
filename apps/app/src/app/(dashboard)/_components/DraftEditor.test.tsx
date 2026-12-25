@@ -196,6 +196,38 @@ describe("DraftEditor - Error Handling & Architecture", () => {
 		expect(screen.getAllByText("MATERIALS")[0]).toBeInTheDocument();
 	});
 
+	it("一覧キャッシュのスニペットを流用せず、詳細フェッチで取得した既存ドラフトの全文が非同期ハイドレーションされること", async () => {
+		const queryClient = createTestQueryClient();
+		// 一覧キャッシュには切り詰められた200文字スニペットが入っている状態を想定
+		queryClient.setQueryData(
+			["drafts"],
+			[{ ...mockDraft, id: "draft-cold-1", content: "Truncated snippet..." }],
+		);
+		// 詳細キャッシュを非同期到着させる
+		queryClient.setQueryData(["drafts", "draft-cold-1"], {
+			...mockDraft,
+			id: "draft-cold-1",
+			title: "Cold Loaded Title",
+			content: "Full content loaded from detail query",
+		});
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<DraftEditor draftId="draft-cold-1" />
+			</QueryClientProvider>,
+		);
+
+		await waitFor(() => {
+			expect(screen.getByDisplayValue("Cold Loaded Title")).toBeInTheDocument();
+			const editor = screen.getByTestId(
+				"codemirror-mock",
+			) as HTMLTextAreaElement;
+			expect(editor.value).toBe("Full content loaded from detail query");
+		});
+		// ハイドレーション直後は未変更なので Save ボタンは disabled であること
+		expect(screen.getByRole("button", { name: /^Save$/i })).toBeDisabled();
+	});
+
 	it("未編集の初期状態では Save ボタンが disabled であること", async () => {
 		const queryClient = createTestQueryClient();
 		render(

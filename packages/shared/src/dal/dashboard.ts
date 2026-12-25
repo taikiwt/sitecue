@@ -54,35 +54,36 @@ export function getTodayFocusMeta(
 	now: Date = new Date(),
 	locale: "en" | "ja" = "en",
 ): TodayFocusMeta {
-	const jstTime = now.getTime() + 9 * 60 * 60 * 1000;
-	const jstDate = new Date(jstTime);
-	const year = jstDate.getUTCFullYear();
-	const month = String(jstDate.getUTCMonth() + 1).padStart(2, "0");
-	const day = String(jstDate.getUTCDate()).padStart(2, "0");
+	const year = now.getFullYear();
+	const monthIndex = now.getMonth();
+	const dayNum = now.getDate();
+	const month = String(monthIndex + 1).padStart(2, "0");
+	const day = String(dayNum).padStart(2, "0");
 	const todayStr = `${year}-${month}-${day}`;
-	const startOfDay = `${todayStr}T00:00:00+09:00`;
-
+	const startOfDay = new Date(
+		year,
+		monthIndex,
+		dayNum,
+		0,
+		0,
+		0,
+		0,
+	).toISOString();
 	const monthYearStr =
 		locale === "ja"
-			? `${year}年${Number(month)}月`
-			: jstDate
+			? `${year}年${monthIndex + 1}月`
+			: now
 					.toLocaleDateString("en-US", {
 						month: "short",
 						year: "numeric",
-						timeZone: "UTC",
 					})
 					.toUpperCase();
-
 	const weekdayStr =
 		locale === "ja"
-			? jstDate.toLocaleDateString("ja-JP", {
+			? now.toLocaleDateString("ja-JP", {
 					weekday: "long",
-					timeZone: "UTC",
 				})
-			: jstDate
-					.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })
-					.toUpperCase();
-
+			: now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
 	return {
 		todayStr,
 		monthYearStr,
