@@ -119,6 +119,7 @@ describe("LaunchpadPage (/)", () => {
 		await waitFor(() => {
 			expect(screen.getByText("example.com")).toBeInTheDocument();
 			expect(screen.getByText("3")).toBeInTheDocument(); // todayTotal
+			expect(screen.getByText("Test Note 1")).not.toHaveAttribute("title");
 		});
 	});
 });

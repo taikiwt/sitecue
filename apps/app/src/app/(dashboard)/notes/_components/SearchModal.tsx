@@ -28,7 +28,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 	const [searchQuery, setSearchQuery] = useState("");
 	const { data = { notes: [], drafts: [] }, isLoading } =
 		useSearchNotes(searchQuery);
-	const { data: diariesData = [] } = useFetchDiaries();
+	const { data: diariesData = [] } = useFetchDiaries({ enabled: isOpen });
 	const { mutate: fetchContents } = useFetchNoteContents();
 	const inputRef = useRef<HTMLInputElement>(null);
 

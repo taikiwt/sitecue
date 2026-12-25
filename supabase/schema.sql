@@ -213,13 +213,143 @@ $$;
 ALTER FUNCTION "public"."cleanup_expired_trash_notes"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."get_dashboard_activity"("p_user_id" "uuid", "p_since" timestamp with time zone, "p_start_of_day" timestamp with time zone) RETURNS json
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_notes_7d json;
+  v_drafts_7d json;
+  v_recent_notes json;
+  v_recent_drafts json;
+  v_note_count_7d integer;
+  v_draft_count_7d integer;
+  v_today_notes integer;
+  v_today_drafts integer;
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  SELECT
+    COALESCE(
+      json_agg(
+        json_build_object(
+          'id', n.id,
+          'content', left(n.content, 160),
+          'is_resolved', n.is_resolved,
+          'scope', n.scope,
+          'url_pattern', n.url_pattern,
+          'created_at', n.created_at,
+          'note_type', n.note_type
+        )
+        ORDER BY n.created_at DESC
+      ),
+      '[]'::json
+    ),
+    count(*)::integer,
+    count(*) FILTER (WHERE n.created_at >= p_start_of_day)::integer
+  INTO v_notes_7d, v_note_count_7d, v_today_notes
+  FROM public.sitecue_notes n
+  WHERE n.user_id = p_user_id
+    AND n.deleted_at IS NULL
+    AND n.scope <> 'draft'
+    AND n.draft_id IS NULL
+    AND n.created_at >= p_since;
+
+  SELECT
+    COALESCE(
+      json_agg(
+        json_build_object(
+          'id', d.id,
+          'title', d.title,
+          'content', left(d.content, 160),
+          'created_at', d.created_at
+        )
+        ORDER BY d.created_at DESC
+      ),
+      '[]'::json
+    ),
+    count(*)::integer,
+    count(*) FILTER (WHERE d.created_at >= p_start_of_day)::integer
+  INTO v_drafts_7d, v_draft_count_7d, v_today_drafts
+  FROM public.sitecue_drafts d
+  WHERE d.user_id = p_user_id
+    AND d.deleted_at IS NULL
+    AND d.created_at >= p_since;
+
+  SELECT COALESCE(
+    json_agg(
+      json_build_object(
+        'id', rn.id,
+        'content', left(rn.content, 160),
+        'is_resolved', rn.is_resolved,
+        'scope', rn.scope,
+        'url_pattern', rn.url_pattern,
+        'created_at', rn.created_at
+      )
+      ORDER BY rn.created_at DESC
+    ),
+    '[]'::json
+  )
+  INTO v_recent_notes
+  FROM (
+    SELECT id, content, is_resolved, scope, url_pattern, created_at
+    FROM public.sitecue_notes
+    WHERE user_id = p_user_id
+      AND deleted_at IS NULL
+      AND scope <> 'draft'
+      AND draft_id IS NULL
+    ORDER BY created_at DESC
+    LIMIT 5
+  ) rn;
+
+  SELECT COALESCE(
+    json_agg(
+      json_build_object(
+        'id', rd.id,
+        'title', rd.title,
+        'content', left(rd.content, 160),
+        'created_at', rd.created_at
+      )
+      ORDER BY rd.created_at DESC
+    ),
+    '[]'::json
+  )
+  INTO v_recent_drafts
+  FROM (
+    SELECT id, title, content, created_at
+    FROM public.sitecue_drafts
+    WHERE user_id = p_user_id
+      AND deleted_at IS NULL
+    ORDER BY created_at DESC
+    LIMIT 5
+  ) rd;
+
+  RETURN json_build_object(
+    'todayTotal', COALESCE(v_today_notes, 0) + COALESCE(v_today_drafts, 0),
+    'noteCount7d', COALESCE(v_note_count_7d, 0),
+    'draftCount7d', COALESCE(v_draft_count_7d, 0),
+    'notes7d', v_notes_7d,
+    'drafts7d', v_drafts_7d,
+    'recentNotes', v_recent_notes,
+    'recentDrafts', v_recent_drafts
+  );
+END;
+$$;
+
+
+ALTER FUNCTION "public"."get_dashboard_activity"("p_user_id" "uuid", "p_since" timestamp with time zone, "p_start_of_day" timestamp with time zone) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer DEFAULT 6) RETURNS json
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $_$
 DECLARE
   result json;
 BEGIN
-  IF auth.uid() IS NOT NULL AND auth.uid() <> p_user_id THEN
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
     RAISE EXCEPTION 'Access denied';
   END IF;
 
@@ -245,8 +375,14 @@ BEGIN
     SELECT
       td.domain_name,
       COALESCE(
-        json_agg(json_build_object('id', ln.id, 'content', ln.content, 'is_resolved', ln.is_resolved) ORDER BY ln.created_at DESC)
-        FILTER (WHERE ln.id IS NOT NULL),
+        json_agg(
+          json_build_object(
+            'id', ln.id,
+            'content', left(ln.content, 160),
+            'is_resolved', ln.is_resolved
+          )
+          ORDER BY ln.created_at DESC
+        ) FILTER (WHERE ln.id IS NOT NULL),
         '[]'::json
       ) AS domain_notes
     FROM top_domains td
@@ -264,7 +400,7 @@ BEGIN
       n.domain_name,
       n.url_pattern AS page_url,
       count(*) AS page_count,
-      row_number() OVER (PARTITION BY n.domain_name ORDER BY count(*) DESC, n.url_pattern ASC) as rank
+      row_number() OVER (PARTITION BY n.domain_name ORDER BY count(*) DESC, n.url_pattern ASC) AS rank
     FROM note_with_domain n
     WHERE n.scope = 'exact'
     GROUP BY n.domain_name, n.url_pattern
@@ -279,15 +415,23 @@ BEGIN
       tp.domain_name,
       tp.page_url,
       COALESCE(
-        json_agg(json_build_object('id', lpn.id, 'content', lpn.content, 'is_resolved', lpn.is_resolved) ORDER BY lpn.created_at DESC)
-        FILTER (WHERE lpn.id IS NOT NULL),
+        json_agg(
+          json_build_object(
+            'id', lpn.id,
+            'content', left(lpn.content, 160),
+            'is_resolved', lpn.is_resolved
+          )
+          ORDER BY lpn.created_at DESC
+        ) FILTER (WHERE lpn.id IS NOT NULL),
         '[]'::json
       ) AS page_notes
     FROM top_pages_filtered tp
     LEFT JOIN LATERAL (
       SELECT id, content, is_resolved, created_at
       FROM note_with_domain n2
-      WHERE n2.domain_name = tp.domain_name AND n2.url_pattern = tp.page_url AND n2.scope = 'exact'
+      WHERE n2.domain_name = tp.domain_name
+        AND n2.url_pattern = tp.page_url
+        AND n2.scope = 'exact'
       ORDER BY n2.created_at DESC
       LIMIT 2
     ) lpn ON TRUE
@@ -302,10 +446,13 @@ BEGIN
           'page_title', NULL,
           'page_count', tp.page_count,
           'page_notes', COALESCE(pn.page_notes, '[]'::json)
-        ) ORDER BY tp.page_count DESC, tp.page_url ASC
+        )
+        ORDER BY tp.page_count DESC, tp.page_url ASC
       ) AS top_pages
     FROM top_pages_filtered tp
-    LEFT JOIN page_latest_notes pn ON pn.domain_name = tp.domain_name AND pn.page_url = tp.page_url
+    LEFT JOIN page_latest_notes pn
+      ON pn.domain_name = tp.domain_name
+      AND pn.page_url = tp.page_url
     GROUP BY tp.domain_name
   )
   SELECT json_agg(
@@ -314,7 +461,8 @@ BEGIN
       'total_count', td.total_count,
       'domain_notes', COALESCE(dn.domain_notes, '[]'::json),
       'top_pages', COALESCE(dp.top_pages, '[]'::json)
-    ) ORDER BY td.total_count DESC, td.domain_name ASC
+    )
+    ORDER BY td.total_count DESC, td.domain_name ASC
   ) INTO result
   FROM top_domains td
   LEFT JOIN domain_latest_notes dn ON dn.domain_name = td.domain_name
@@ -352,14 +500,19 @@ ALTER TABLE "public"."sitecue_drafts" OWNER TO "postgres";
 
 CREATE OR REPLACE FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") RETURNS SETOF "public"."sitecue_drafts"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
-    RETURN QUERY
-    SELECT * FROM public.sitecue_drafts
-    WHERE user_id = p_user_id
-      AND deleted_at IS NULL
-      AND (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
-    ORDER BY updated_at ASC;
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  RETURN QUERY
+  SELECT * FROM public.sitecue_drafts
+  WHERE user_id = p_user_id
+    AND deleted_at IS NULL
+    AND (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+  ORDER BY updated_at ASC;
 END;
 $$;
 
@@ -427,19 +580,24 @@ ALTER FUNCTION "public"."get_matching_notes"("p_domain" "text", "p_exact" "text"
 
 CREATE OR REPLACE FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") RETURNS SETOF "public"."sitecue_notes"
     LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
 BEGIN
-    RETURN QUERY
-    SELECT * FROM public.sitecue_notes
-    WHERE user_id = p_user_id
-      AND deleted_at IS NULL
-      AND scope <> 'draft'
-      AND draft_id IS NULL
-      AND (
-        (timezone('Asia/Tokyo', created_at)::date)::text = p_date
-        OR (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
-      )
-    ORDER BY updated_at ASC;
+  IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  RETURN QUERY
+  SELECT * FROM public.sitecue_notes
+  WHERE user_id = p_user_id
+    AND deleted_at IS NULL
+    AND scope <> 'draft'
+    AND draft_id IS NULL
+    AND (
+      (timezone('Asia/Tokyo', created_at)::date)::text = p_date
+      OR (timezone('Asia/Tokyo', updated_at)::date)::text = p_date
+    )
+  ORDER BY updated_at ASC;
 END;
 $$;
 
@@ -1129,13 +1287,18 @@ GRANT ALL ON FUNCTION "public"."check_note_limit"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."cleanup_expired_trash_notes"() TO "anon";
-GRANT ALL ON FUNCTION "public"."cleanup_expired_trash_notes"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."cleanup_expired_trash_notes"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cleanup_expired_trash_notes"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer) TO "anon";
+REVOKE ALL ON FUNCTION "public"."get_dashboard_activity"("p_user_id" "uuid", "p_since" timestamp with time zone, "p_start_of_day" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_dashboard_activity"("p_user_id" "uuid", "p_since" timestamp with time zone, "p_start_of_day" timestamp with time zone) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_dashboard_activity"("p_user_id" "uuid", "p_since" timestamp with time zone, "p_start_of_day" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_dashboard_domain_activity"("p_user_id" "uuid", "p_limit" integer) TO "service_role";
 
@@ -1147,7 +1310,7 @@ GRANT ALL ON TABLE "public"."sitecue_drafts" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_drafts_by_date"("p_user_id" "uuid", "p_date" "text") TO "service_role";
 
@@ -1171,7 +1334,7 @@ GRANT ALL ON FUNCTION "public"."get_matching_notes"("p_domain" "text", "p_exact"
 
 
 
-GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") TO "anon";
+REVOKE ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_notes_by_date"("p_user_id" "uuid", "p_date" "text") TO "service_role";
 

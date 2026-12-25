@@ -60,3 +60,35 @@ export async function fetchOrResetUserProfile(
 		ai_usage_reset_at: profile.ai_usage_reset_at,
 	};
 }
+
+export interface ActiveStorageCounts {
+	notesCount: number;
+	draftsCount: number;
+}
+
+/**
+ * アクティブな（未削除の）ノート・ドラフト件数のみを head: true で軽量取得する。
+ */
+export async function fetchActiveStorageCounts(
+	supabase: SupabaseClient,
+	userId: string,
+): Promise<ActiveStorageCounts> {
+	const [notesRes, draftsRes] = await Promise.all([
+		supabase
+			.from("sitecue_notes")
+			.select("*", { count: "exact", head: true })
+			.eq("user_id", userId)
+			.is("deleted_at", null),
+		supabase
+			.from("sitecue_drafts")
+			.select("*", { count: "exact", head: true })
+			.eq("user_id", userId)
+			.is("deleted_at", null),
+	]);
+	if (notesRes.error) throw notesRes.error;
+	if (draftsRes.error) throw draftsRes.error;
+	return {
+		notesCount: notesRes.count ?? 0,
+		draftsCount: draftsRes.count ?? 0,
+	};
+}

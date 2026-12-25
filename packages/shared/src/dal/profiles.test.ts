@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { fetchOrResetUserProfile } from "./profiles";
+import { fetchActiveStorageCounts, fetchOrResetUserProfile } from "./profiles";
 
 describe("Shared DAL: profiles (Lazy Reset)", () => {
 	it("リセット日未到達の場合、現在のカウントとプランがそのまま返却されること", async () => {
@@ -86,5 +86,38 @@ describe("Shared DAL: profiles (Lazy Reset)", () => {
 			}),
 		);
 		expect(result?.ai_usage_count).toBe(0);
+	});
+});
+
+describe("Shared DAL: fetchActiveStorageCounts", () => {
+	it("未削除のノート件数とドラフト件数を head: true で並列取得して返却すること", async () => {
+		const mockIsNotes = vi.fn().mockResolvedValue({ count: 120, error: null });
+		const mockEqNotes = vi.fn().mockReturnValue({ is: mockIsNotes });
+		const mockSelectNotes = vi.fn().mockReturnValue({ eq: mockEqNotes });
+
+		const mockIsDrafts = vi.fn().mockResolvedValue({ count: 15, error: null });
+		const mockEqDrafts = vi.fn().mockReturnValue({ is: mockIsDrafts });
+		const mockSelectDrafts = vi.fn().mockReturnValue({ eq: mockEqDrafts });
+
+		const mockFrom = vi.fn().mockImplementation((table: string) => {
+			if (table === "sitecue_notes") return { select: mockSelectNotes };
+			if (table === "sitecue_drafts") return { select: mockSelectDrafts };
+			return {};
+		});
+		const supabase = { from: mockFrom } as unknown as SupabaseClient;
+
+		const counts = await fetchActiveStorageCounts(supabase, "user-1");
+
+		expect(mockSelectNotes).toHaveBeenCalledWith("*", {
+			count: "exact",
+			head: true,
+		});
+		expect(mockSelectDrafts).toHaveBeenCalledWith("*", {
+			count: "exact",
+			head: true,
+		});
+		expect(mockIsNotes).toHaveBeenCalledWith("deleted_at", null);
+		expect(mockIsDrafts).toHaveBeenCalledWith("deleted_at", null);
+		expect(counts).toEqual({ notesCount: 120, draftsCount: 15 });
 	});
 });

@@ -236,11 +236,6 @@ function WeeklyProgressContent({ data }: { data: DashboardActivityData }) {
 								</div>
 								<span
 									className={`truncate font-sans ${item.isResolved ? "line-through opacity-50" : ""}`}
-									title={
-										item.type === "draft"
-											? item.title || t("dashboard.untitledDraft")
-											: item.content || item.title
-									}
 								>
 									{item.type === "draft"
 										? item.title || t("dashboard.untitledDraft")

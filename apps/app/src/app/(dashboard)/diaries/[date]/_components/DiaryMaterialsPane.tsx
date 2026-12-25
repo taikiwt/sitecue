@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { getCachedAuthUser } from "@/hooks/useAuthQuery";
 import { useUpdateNote } from "@/hooks/useNotesQuery";
 import { createClient } from "@/utils/supabase/client";
 import NoteCard from "../../../studio/_components/NoteCard";
@@ -29,9 +30,7 @@ export function DiaryMaterialsPane({ date, onInsert }: Props) {
 		queryKey: ["materials", date],
 		queryFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedAuthUser(queryClient, supabase);
 			if (!user) return { notes: [], drafts: [] };
 
 			const [fetchedNotes, fetchedDrafts] = await Promise.all([

@@ -193,6 +193,9 @@ isOneToOne: false
 "cleanup_expired_trash_notes":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"get_dashboard_activity":
+{ Args: { "p_since": string,"p_start_of_day": string,"p_user_id": string }; Returns: Json
+                           },
 "get_dashboard_domain_activity":
 { Args: { "p_limit"?: number,"p_user_id": string }; Returns: Json
                            },

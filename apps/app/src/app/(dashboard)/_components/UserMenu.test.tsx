@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
 	fireEvent,
@@ -5,6 +6,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/locales/i18n";
 import { UserMenu } from "./UserMenu";
@@ -23,6 +25,7 @@ vi.mock("@/utils/supabase/client", () => ({
 
 // DAL のモック
 const mockFetchOrResetUserProfile = vi.fn();
+const mockFetchActiveStorageCounts = vi.fn();
 vi.mock("@sitecue/shared", () => ({
 	SHARED_LIMITS: {
 		AI_LIMIT: {
@@ -42,14 +45,8 @@ vi.mock("@sitecue/shared", () => ({
 	},
 	fetchOrResetUserProfile: (...args: unknown[]) =>
 		mockFetchOrResetUserProfile(...args),
-}));
-
-// フックのモック
-vi.mock("@/hooks/useNotesQuery", () => ({
-	useFetchNotes: () => ({ data: [] }),
-}));
-vi.mock("@/hooks/useDraftsQuery", () => ({
-	useFetchDrafts: () => ({ data: [] }),
+	fetchActiveStorageCounts: (...args: unknown[]) =>
+		mockFetchActiveStorageCounts(...args),
 }));
 
 // ルーターのモック
@@ -74,8 +71,19 @@ let currentStoreState = {
 };
 
 vi.mock("@/store/useUserStore", () => ({
-	useUserStore: () => currentStoreState,
+	useUserStore: Object.assign(() => currentStoreState, {
+		getState: () => currentStoreState,
+	}),
 }));
+
+function renderWithQuery(ui: ReactNode) {
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	return render(
+		<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+	);
+}
 
 describe("UserMenu", () => {
 	beforeEach(async () => {
@@ -104,6 +112,10 @@ describe("UserMenu", () => {
 			ai_usage_count: 0,
 			plan: "free",
 		});
+		mockFetchActiveStorageCounts.mockResolvedValue({
+			notesCount: 0,
+			draftsCount: 0,
+		});
 	});
 
 	afterEach(() => {
@@ -112,7 +124,7 @@ describe("UserMenu", () => {
 
 	it("Free プランのとき、Upgrade to Pro が表示され、Manage Subscription は表示されないこと", async () => {
 		currentStoreState.plan = "free";
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		// ユーザー情報ロード待ち
 		await waitFor(() => {
@@ -134,7 +146,7 @@ describe("UserMenu", () => {
 			plan: "pro",
 		});
 
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
@@ -157,7 +169,7 @@ describe("UserMenu", () => {
 	});
 
 	it("Privacy Policy リンクが表示され、正しい属性を持つこと", async () => {
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
@@ -176,7 +188,7 @@ describe("UserMenu", () => {
 
 	it("Free プランのとき、Upgrade to Pro とサブテキストが表示され、クリックで openPaywall('menu') が呼ばれること", async () => {
 		currentStoreState.plan = "free";
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
@@ -194,7 +206,7 @@ describe("UserMenu", () => {
 	});
 
 	it("Trash リンクが表示され、/trash への href を持つこと", async () => {
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
@@ -208,7 +220,7 @@ describe("UserMenu", () => {
 	});
 
 	it("Guide & Shortcuts リンクが表示され、/guide への href を持つこと", async () => {
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
@@ -224,7 +236,7 @@ describe("UserMenu", () => {
 	});
 
 	it("言語切替ボタン（JA / EN）をクリックすると、メニュー内の表示言語が即座に切り替わること", async () => {
-		render(<UserMenu />);
+		renderWithQuery(<UserMenu />);
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
 		});
@@ -243,6 +255,25 @@ describe("UserMenu", () => {
 		await waitFor(() => {
 			expect(screen.getByText("Language")).toBeDefined();
 			expect(screen.getByText("Trash")).toBeDefined();
+		});
+	});
+
+	it("メニュー閉鎖時は保存数カウントを取得せず、メニューを開いたときのみ取得して上限警告を表示すること", async () => {
+		mockFetchActiveStorageCounts.mockResolvedValue({
+			notesCount: 460,
+			draftsCount: 46,
+		});
+		renderWithQuery(<UserMenu />);
+		await waitFor(() => {
+			expect(screen.getByRole("button", { name: "User menu" })).toBeDefined();
+		});
+		expect(mockFetchActiveStorageCounts).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "User menu" }));
+		await waitFor(() => {
+			expect(mockFetchActiveStorageCounts).toHaveBeenCalledTimes(1);
+			expect(screen.getByText(/460 \/ 500/)).toBeDefined();
+			expect(screen.getByText(/46 \/ 50/)).toBeDefined();
 		});
 	});
 });
